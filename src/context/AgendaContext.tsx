@@ -476,10 +476,20 @@ export const AgendaProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (!user) return;
       const path = `users/${user.uid}/profile/settings`;
       try {
-        await updateDoc(doc(db, 'users', user.uid, 'profile', 'settings'), {
+        const patch: Record<string, unknown> = {
           theme: mode,
           updatedAt: serverTimestamp(),
-        });
+        };
+        if (profile?.designJson) {
+          try {
+            const parsed = JSON.parse(profile.designJson) as Record<string, unknown>;
+            parsed.syncedTheme = mode === 'system' ? resolveTheme(mode) : mode;
+            patch.designJson = JSON.stringify(parsed).slice(0, LIMITS.designJsonMax);
+          } catch {
+            // ignore malformed existing designJson
+          }
+        }
+        await updateDoc(doc(db, 'users', user.uid, 'profile', 'settings'), patch);
       } catch {
         // Fallback if profile doc not yet created
         try {
@@ -497,7 +507,7 @@ export const AgendaProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
       }
     },
-    [user]
+    [user, profile?.designJson]
   );
 
   const toggleTheme = useCallback(async () => {

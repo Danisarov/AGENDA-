@@ -30,9 +30,11 @@ import { useAgenda } from '../context/AgendaContext';
 import { useDesign } from '../context/DesignContext';
 import { useSecurity } from '../context/SecurityContext';
 import {
+  BOARD_STYLES,
   BORDER_STYLES,
   FONT_OPTIONS,
   SUGGESTED_BG_COLORS,
+  SUGGESTED_BOARD_COLORS,
   SUGGESTED_PAPER_COLORS,
   SUGGESTED_TEXT_COLORS,
   VINTAGE_PALETTES,
@@ -89,6 +91,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setCustomBg,
     setCustomText,
     setCustomPaper,
+    setCustomBoardBg,
+    setBoardStyle,
     setWallpaper,
     setBorderStyle,
     setFontId,
@@ -98,6 +102,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     activeBg,
     activeText,
     activePaperBg,
+    activeBoardBg,
   } = useDesign();
   const {
     hasPin,
@@ -876,6 +881,68 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           <span>{c.label}</span>
                         </button>
                       ))}
+                    </div>
+                  </div>
+                  <div className="pt-3 border-t border-[var(--border-hairline)]/50 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                        Fondo de pizarra (sincronizado en todos tus dispositivos)
+                      </h3>
+                      <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] cursor-pointer">
+                        <span>Libre</span>
+                        <input
+                          type="color"
+                          value={activeBoardBg}
+                          onChange={(e) => setCustomBoardBg(e.target.value)}
+                          className="w-6 h-6 rounded border border-[var(--border-hairline)] cursor-pointer bg-transparent p-0"
+                          aria-label="Color de fondo de pizarra personalizado"
+                        />
+                        {design.customBoardBg && (
+                          <button
+                            type="button"
+                            onClick={() => setCustomBoardBg(null)}
+                            className="underline text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                          >
+                            Quitar
+                          </button>
+                        )}
+                      </label>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {SUGGESTED_BOARD_COLORS.map((c) => (
+                        <button
+                          key={c.hex}
+                          type="button"
+                          onClick={() => setCustomBoardBg(c.hex)}
+                          title={c.label}
+                          className={`w-7 h-7 rounded-full border cursor-pointer transition-transform ${
+                            activeBoardBg.toLowerCase() === c.hex.toLowerCase() && design.customBoardBg
+                              ? 'scale-110 ring-2 ring-offset-2 ring-offset-[var(--surface-panel)] ring-[var(--accent)] border-white'
+                              : 'border-[var(--border-hairline)] hover:scale-105'
+                          }`}
+                          style={{ backgroundColor: c.hex }}
+                        />
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-1">
+                      {BOARD_STYLES.map((bs) => {
+                        const active = (design.boardStyle || 'dots') === bs.id;
+                        return (
+                          <button
+                            key={bs.id}
+                            type="button"
+                            onClick={() => setBoardStyle(bs.id)}
+                            className={`rounded-xl border px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                              active
+                                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
+                                : 'border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--text-secondary)] hover:border-[var(--accent)]/60'
+                            }`}
+                          >
+                            <p className="text-[11px] font-semibold leading-tight">{bs.label}</p>
+                            <p className="text-[10px] text-[var(--text-muted)] leading-tight mt-0.5">{bs.description}</p>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </section>

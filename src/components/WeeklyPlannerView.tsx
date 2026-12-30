@@ -344,18 +344,18 @@ export const WeeklyPlannerView: React.FC<WeeklyPlannerViewProps> = ({
   return (
     <div className="flex flex-col gap-2 h-full flex-1 min-h-0">
       {!headerHidden && (
-      <div className="print-title flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div>
-            <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
+      <div className="print-title flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+        <div className="flex items-center justify-between lg:justify-start gap-2.5 min-w-0">
+          <div className="min-w-0">
+            <p className="text-[11px] text-[var(--text-muted)] tabular-nums whitespace-nowrap">
               Semana {weekNumber}
               {pdfNotice && <span className="ml-2 text-[var(--accent)] font-semibold">· {pdfNotice}</span>}
             </p>
-            <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[var(--text-primary)]">
+            <h1 className="font-display landscape-compact-title text-xl sm:text-2xl xl:text-3xl font-bold text-[var(--text-primary)] leading-tight whitespace-nowrap truncate">
               {headingRange}
             </h1>
           </div>
-          <div className="print-hide flex items-center gap-1">
+          <div className="print-hide flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => setAnchorDateKey(addDays(anchorDateKey, -7))}
@@ -386,7 +386,7 @@ export const WeeklyPlannerView: React.FC<WeeklyPlannerViewProps> = ({
           </div>
         </div>
 
-        <div className="print-hide flex items-center gap-1.5">
+        <div className="print-hide flex items-center gap-1.5 flex-wrap">
           <button
             type="button"
             onClick={() => setMode(mode === 'text' ? 'fineliner' : 'text')}

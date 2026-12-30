@@ -59,12 +59,23 @@ export type FontChoiceId =
   | 'caveat'
   | 'playfair';
 
+export type BoardStyleId =
+  | 'dots'
+  | 'grid'
+  | 'blueprint'
+  | 'aurora'
+  | 'solid'
+  | 'cork';
+
 export interface DesignPreferences {
   paletteId: VintagePaletteId;
   customAccent: string | null;
   customBg: string | null;
   customText: string | null;
   customPaper: string | null;
+  customBoardBg?: string | null;
+  boardStyle?: BoardStyleId;
+  syncedTheme?: 'light' | 'dark' | null;
   wallpaperId: WallpaperId;
   borderStyle: BorderStyleId;
   paperFont: 'serif' | 'sans';
@@ -204,6 +215,30 @@ export const SUGGESTED_PAPER_COLORS = [
   { hex: '#1A4D3E', label: 'Esmeralda oscuro' },
   { hex: '#1D3557', label: 'Azul noche' },
   { hex: '#232629', label: 'Pizarra oscura' },
+];
+
+export const SUGGESTED_BOARD_COLORS = [
+  { hex: '#0D1422', label: 'Obsidiana' },
+  { hex: '#141923', label: 'Noche pizarra' },
+  { hex: '#16111D', label: 'Ciruela espacial' },
+  { hex: '#0A1A21', label: 'Petróleo oscuro' },
+  { hex: '#1E1E1C', label: 'Grafito mate' },
+  { hex: '#2B2435', label: 'Amatista oscura' },
+  { hex: '#1A3A32', label: 'Bosque profundo' },
+  { hex: '#4A3523', label: 'Nogal oscuro' },
+  { hex: '#E6EEF8', label: 'Hielo claro' },
+  { hex: '#E8E8E2', label: 'Papel E-Ink' },
+  { hex: '#F3ECE0', label: 'Arena clara' },
+  { hex: '#C9A679', label: 'Corcho clásico' },
+];
+
+export const BOARD_STYLES: { id: BoardStyleId; label: string; description: string }[] = [
+  { id: 'dots', label: 'Puntos espaciales', description: 'Matriz sutil futurista' },
+  { id: 'grid', label: 'Cuadrícula técnica', description: 'Guía precisa para notas' },
+  { id: 'blueprint', label: 'Plano digital', description: 'Estilo arquitecto moderno' },
+  { id: 'aurora', label: 'Aurora suave', description: 'Gradiente atmosférico' },
+  { id: 'solid', label: 'Liso uniforme', description: 'Color sólido limpio' },
+  { id: 'cork', label: 'Corcho clásico', description: 'Textura cálida punteada' },
 ];
 
 function makeRichTokens(
@@ -1276,6 +1311,9 @@ export const DEFAULT_DESIGN: DesignPreferences = {
   customBg: null,
   customText: null,
   customPaper: null,
+  customBoardBg: null,
+  boardStyle: 'dots',
+  syncedTheme: 'dark',
   wallpaperId: 'dot-matrix',
   borderStyle: 'minimal-frame',
   paperFont: 'sans',

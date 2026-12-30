@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BoardStyleId,
   BorderStyleId,
   darkenHex,
   DEFAULT_DESIGN,
@@ -22,6 +23,8 @@ interface DesignContextValue {
   setCustomBg: (hex: string | null) => void;
   setCustomText: (hex: string | null) => void;
   setCustomPaper: (hex: string | null) => void;
+  setCustomBoardBg: (hex: string | null) => void;
+  setBoardStyle: (style: BoardStyleId) => void;
   setWallpaper: (wallpaperId: WallpaperId) => void;
   setBorderStyle: (borderStyle: BorderStyleId) => void;
   setPaperFont: (font: 'serif' | 'sans') => void;
@@ -34,7 +37,9 @@ interface DesignContextValue {
   activePaperBg: string;
   activePaperInk: string;
   activeBoardBg: string;
+  activeBoardBorder: string;
   activeBoardInk: string;
+  activeBoardCssStyle: React.CSSProperties;
 }
 
 const STORAGE_KEY = 'vela-design-v2';
@@ -47,6 +52,12 @@ function normalizeDesign(parsed: Partial<DesignPreferences>): DesignPreferences 
     customBg: parsed.customBg || null,
     customText: parsed.customText || null,
     customPaper: parsed.customPaper || null,
+    customBoardBg: parsed.customBoardBg || null,
+    boardStyle: parsed.boardStyle || DEFAULT_DESIGN.boardStyle,
+    syncedTheme:
+      parsed.syncedTheme === 'light' || parsed.syncedTheme === 'dark'
+        ? parsed.syncedTheme
+        : null,
     wallpaperId: parsed.wallpaperId || DEFAULT_DESIGN.wallpaperId,
     borderStyle: parsed.borderStyle || DEFAULT_DESIGN.borderStyle,
     paperFont: parsed.paperFont === 'serif' ? 'serif' : 'sans',
@@ -54,12 +65,66 @@ function normalizeDesign(parsed: Partial<DesignPreferences>): DesignPreferences 
   };
 }
 
+function buildBoardCssStyle(
+  boardStyle: BoardStyleId,
+  boardBg: string,
+  boardBorder: string,
+  accent: string,
+  isDark: boolean
+): React.CSSProperties {
+  const dotAlpha = isDark ? 0.24 : 0.18;
+  const lineAlpha = isDark ? 0.06 : 0.07;
+  const accentDot = hexToRgba(accent, dotAlpha);
+  const accentGlow = hexToRgba(accent, isDark ? 0.16 : 0.11);
+  const gridLine = isDark ? `rgba(255,255,255,${lineAlpha})` : `rgba(15,23,42,${lineAlpha})`;
+
+  let backgroundImage = 'none';
+  let backgroundSize = 'auto';
+
+  switch (boardStyle) {
+    case 'grid':
+      backgroundImage = `linear-gradient(to right, ${gridLine} 1px, transparent 1px), linear-gradient(to bottom, ${gridLine} 1px, transparent 1px)`;
+      backgroundSize = '28px 28px';
+      break;
+    case 'blueprint':
+      backgroundImage = `linear-gradient(to right, ${hexToRgba(accent, isDark ? 0.16 : 0.12)} 1px, transparent 1px), linear-gradient(to bottom, ${hexToRgba(accent, isDark ? 0.16 : 0.12)} 1px, transparent 1px), linear-gradient(to right, ${hexToRgba(accent, isDark ? 0.08 : 0.06)} 1px, transparent 1px), linear-gradient(to bottom, ${hexToRgba(accent, isDark ? 0.08 : 0.06)} 1px, transparent 1px)`;
+      backgroundSize = '112px 112px, 112px 112px, 28px 28px, 28px 28px';
+      break;
+    case 'aurora':
+      backgroundImage = `radial-gradient(ellipse at 16% 12%, ${hexToRgba(accent, isDark ? 0.24 : 0.18)}, transparent 54%), radial-gradient(ellipse at 86% 88%, rgba(99,102,241,${isDark ? 0.22 : 0.12}), transparent 56%)`;
+      backgroundSize = '100% 100%';
+      break;
+    case 'solid':
+      backgroundImage = 'none';
+      backgroundSize = 'auto';
+      break;
+    case 'cork':
+      backgroundImage = `radial-gradient(${isDark ? 'rgba(255,255,255,0.09)' : 'rgba(60,38,18,0.14)'} 1px, transparent 1px), radial-gradient(${isDark ? 'rgba(0,0,0,0.22)' : 'rgba(60,38,18,0.08)'} 1.3px, transparent 1.3px)`;
+      backgroundSize = '18px 18px, 29px 29px';
+      break;
+    case 'dots':
+    default:
+      backgroundImage = `radial-gradient(${accentDot} 1.05px, transparent 1.05px), linear-gradient(to right, ${gridLine} 1px, transparent 1px), linear-gradient(to bottom, ${gridLine} 1px, transparent 1px), radial-gradient(ellipse at 50% 0%, ${accentGlow}, transparent 65%)`;
+      backgroundSize = '24px 24px, 72px 72px, 72px 72px, 100% 100%';
+      break;
+  }
+
+  return {
+    backgroundColor: boardBg,
+    backgroundImage,
+    backgroundSize,
+    backgroundPosition: '0 0',
+    borderColor: boardBorder,
+  };
+}
+
 export const DesignProvider: React.FC<{
   theme: 'light' | 'dark';
   remoteDesignJson?: string;
   onSaveRemoteDesign?: (json: string) => void;
+  onSyncRemoteTheme?: (theme: 'light' | 'dark') => void;
   children: React.ReactNode;
-}> = ({ theme, remoteDesignJson, onSaveRemoteDesign, children }) => {
+}> = ({ theme, remoteDesignJson, onSaveRemoteDesign, onSyncRemoteTheme, children }) => {
   const [design, setDesign] = useState<DesignPreferences>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -76,6 +141,8 @@ export const DesignProvider: React.FC<{
   const remoteSaveTimerRef = useRef<number | null>(null);
   const saveRemoteRef = useRef(onSaveRemoteDesign);
   saveRemoteRef.current = onSaveRemoteDesign;
+  const syncThemeRef = useRef(onSyncRemoteTheme);
+  syncThemeRef.current = onSyncRemoteTheme;
 
   // Apply remote design changes arriving from another device (iPad <-> PC)
   useEffect(() => {
@@ -84,11 +151,19 @@ export const DesignProvider: React.FC<{
       const parsed = normalizeDesign(JSON.parse(remoteDesignJson) as Partial<DesignPreferences>);
       const serialized = JSON.stringify(parsed);
       lastRemoteAppliedRef.current = serialized;
+      try {
+        localStorage.setItem(STORAGE_KEY, serialized);
+      } catch {
+        // ignore storage errors
+      }
       setDesign((prev) => (JSON.stringify(prev) === serialized ? prev : parsed));
+      if (parsed.syncedTheme && parsed.syncedTheme !== theme) {
+        syncThemeRef.current?.(parsed.syncedTheme);
+      }
     } catch {
       // ignore malformed remote json
     }
-  }, [remoteDesignJson]);
+  }, [remoteDesignJson, theme]);
 
   const scheduleRemoteSave = useCallback((next: DesignPreferences) => {
     const serialized = JSON.stringify(next);
@@ -100,7 +175,7 @@ export const DesignProvider: React.FC<{
     remoteSaveTimerRef.current = window.setTimeout(() => {
       remoteSaveTimerRef.current = null;
       saveRemoteRef.current?.(serialized);
-    }, 900);
+    }, 450);
   }, []);
 
   useEffect(() => {
@@ -114,14 +189,19 @@ export const DesignProvider: React.FC<{
   const updateDesign = useCallback(
     (updater: (prev: DesignPreferences) => DesignPreferences) => {
       setDesign((prev) => {
-        const next = updater(prev);
+        const next = updater({ ...prev, syncedTheme: theme });
         if (JSON.stringify(next) !== JSON.stringify(prev)) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+          } catch {
+            // ignore storage errors
+          }
           scheduleRemoteSave(next);
         }
         return next;
       });
     },
-    [scheduleRemoteSave]
+    [scheduleRemoteSave, theme]
   );
 
   const palette = useMemo(
@@ -179,9 +259,29 @@ export const DesignProvider: React.FC<{
   const paperMuted = paperIsDark ? 'rgba(255,255,255,0.68)' : 'rgba(42,33,27,0.6)';
   const paperBorder = paperIsDark ? 'rgba(255,255,255,0.22)' : 'rgba(42,33,27,0.2)';
 
-  const activeBoardBg = design.customBg ? darkenHex(design.customBg, 0.14) : tokens.boardBg;
-  const activeBoardBorder = design.customBg ? darkenHex(design.customBg, 0.32) : tokens.boardBorder;
-  const activeBoardInk = design.customText || (design.customBg ? (bgIsDark ? '#FFFFFF' : '#181818') : tokens.boardInk);
+  const activeBoardBg =
+    design.customBoardBg ||
+    (design.customBg ? darkenHex(design.customBg, 0.14) : tokens.boardBg);
+  const boardIsDark = isDarkColor(activeBoardBg);
+  const activeBoardBorder = design.customBoardBg
+    ? boardIsDark
+      ? lightenHex(design.customBoardBg, 0.18)
+      : darkenHex(design.customBoardBg, 0.2)
+    : design.customBg
+    ? darkenHex(design.customBg, 0.32)
+    : tokens.boardBorder;
+  const activeBoardInk = boardIsDark ? '#F1F5F9' : '#0F172A';
+  const activeBoardCssStyle = useMemo(
+    () =>
+      buildBoardCssStyle(
+        design.boardStyle || 'dots',
+        activeBoardBg,
+        activeBoardBorder,
+        activeAccent,
+        boardIsDark
+      ),
+    [activeAccent, activeBoardBg, activeBoardBorder, boardIsDark, design.boardStyle]
+  );
 
   const wallpaperDef = useMemo(
     () => WALLPAPERS.find((w) => w.id === design.wallpaperId) || WALLPAPERS[0],
@@ -215,7 +315,7 @@ export const DesignProvider: React.FC<{
     root.style.setProperty('--paper-muted', paperMuted);
     root.style.setProperty('--paper-border', paperBorder);
 
-    // Dynamic theme-matched corkboard surface tokens
+    // Dynamic theme-matched board surface tokens
     root.style.setProperty('--board-bg', activeBoardBg);
     root.style.setProperty('--board-border', activeBoardBorder);
     root.style.setProperty('--board-ink', activeBoardInk);
@@ -277,6 +377,7 @@ export const DesignProvider: React.FC<{
       customAccent: null,
       customBg: null,
       customText: null,
+      customBoardBg: null,
     }));
   }, [updateDesign]);
 
@@ -294,6 +395,14 @@ export const DesignProvider: React.FC<{
 
   const setCustomPaper = useCallback((customPaper: string | null) => {
     updateDesign((prev) => ({ ...prev, customPaper }));
+  }, [updateDesign]);
+
+  const setCustomBoardBg = useCallback((customBoardBg: string | null) => {
+    updateDesign((prev) => ({ ...prev, customBoardBg }));
+  }, [updateDesign]);
+
+  const setBoardStyle = useCallback((boardStyle: BoardStyleId) => {
+    updateDesign((prev) => ({ ...prev, boardStyle }));
   }, [updateDesign]);
 
   const setWallpaper = useCallback((wallpaperId: WallpaperId) => {
@@ -325,6 +434,7 @@ export const DesignProvider: React.FC<{
       customAccent: null,
       customBg: null,
       customText: null,
+      customBoardBg: null,
     }));
   }, [updateDesign]);
 
@@ -340,6 +450,8 @@ export const DesignProvider: React.FC<{
       setCustomBg,
       setCustomText,
       setCustomPaper,
+      setCustomBoardBg,
+      setBoardStyle,
       setWallpaper,
       setBorderStyle,
       setPaperFont,
@@ -352,12 +464,16 @@ export const DesignProvider: React.FC<{
       activePaperBg,
       activePaperInk,
       activeBoardBg,
+      activeBoardBorder,
       activeBoardInk,
+      activeBoardCssStyle,
     }),
     [
       activeAccent,
       activeBg,
       activeBoardBg,
+      activeBoardBorder,
+      activeBoardCssStyle,
       activeBoardInk,
       activePaperBg,
       activePaperInk,
@@ -365,9 +481,11 @@ export const DesignProvider: React.FC<{
       design,
       randomizeDesign,
       resetDesign,
+      setBoardStyle,
       setBorderStyle,
       setCustomAccent,
       setCustomBg,
+      setCustomBoardBg,
       setCustomPaper,
       setCustomText,
       setFontId,

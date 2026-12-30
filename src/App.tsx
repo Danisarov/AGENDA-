@@ -720,12 +720,15 @@ const AgendaWorkspace: React.FC = () => {
 };
 
 const RootWithProviders: React.FC = () => {
-  const { theme, profile, saveDesignPreferences } = useAgenda();
+  const { theme, setThemeMode, profile, saveDesignPreferences } = useAgenda();
   return (
     <DesignProvider
       theme={theme}
       remoteDesignJson={profile?.designJson}
       onSaveRemoteDesign={saveDesignPreferences}
+      onSyncRemoteTheme={(m) => {
+        if (m !== theme) void setThemeMode(m);
+      }}
     >
       <SecurityProvider>
         <AgendaWorkspace />

@@ -607,10 +607,10 @@ export const CanvasPageView: React.FC<CanvasPageViewProps> = ({
 
   return (
     <div className="flex flex-col gap-2 h-full flex-1 min-h-0">
-      {/* Editorial Header */}
+      {/* Editorial Header — adapts cleanly to iPad portrait, landscape & desktop */}
       {!headerHidden && (
-        <div className="print-title flex flex-wrap items-center justify-between gap-2.5">
-          <div className="min-w-0 flex-1 flex items-center gap-2">
+        <div className="print-title flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2">
+          <div className="min-w-0 w-full xl:w-auto xl:flex-1 flex items-center gap-2">
             {((isDaily && onChangeDay) || (!isDaily && onPrevPage)) && (
               <button
                 type="button"
@@ -622,12 +622,12 @@ export const CanvasPageView: React.FC<CanvasPageViewProps> = ({
               </button>
             )}
             <div className="min-w-0 flex-1">
-              <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
+              <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-[11px] sm:text-xs text-[var(--text-muted)] leading-snug">
                 {!isDaily && (
                   <select
                     value={page?.folderId || folders[0]?.id || ''}
                     onChange={(e) => updatePage(pageId, { folderId: e.target.value })}
-                    className="bg-transparent text-[11px] text-[var(--text-muted)] font-medium outline-none cursor-pointer print-hide"
+                    className="bg-transparent text-[11px] sm:text-xs text-[var(--text-muted)] font-medium outline-none cursor-pointer print-hide"
                     aria-label="Cuaderno"
                   >
                     {folders.map((f) => (
@@ -639,14 +639,20 @@ export const CanvasPageView: React.FC<CanvasPageViewProps> = ({
                 )}
                 {isDaily && (
                   <>
-                    <span className={chileDay.isRedDay ? 'text-[#C53030] dark:text-[#F87171] font-semibold' : ''}>
+                    <span
+                      className={`whitespace-nowrap ${
+                        chileDay.isRedDay ? 'text-[#C53030] dark:text-[#F87171] font-semibold' : ''
+                      }`}
+                    >
                       {chileDay.dayNumber} de {chileDay.monthName.toLowerCase()} de {chileDay.year}
                     </span>
                     {chileDay.saint && (
-                      <span className="hidden sm:inline opacity-80">· Santo: {chileDay.saint}</span>
+                      <span className="hidden sm:inline opacity-85 whitespace-nowrap">
+                        · Santo: {chileDay.saint}
+                      </span>
                     )}
                     {chileDay.holiday && (
-                      <span className="px-1.5 py-0.2 rounded bg-[#C53030]/12 text-[#C53030] dark:text-[#FCA5A5] font-semibold text-[10px]">
+                      <span className="px-1.5 py-0.5 rounded bg-[#C53030]/12 text-[#C53030] dark:text-[#FCA5A5] font-semibold text-[10px] whitespace-nowrap">
                         Feriado: {chileDay.holiday.name}
                         {chileDay.holiday.irrenunciable ? ' (Irren.)' : ''}
                       </span>
@@ -654,21 +660,21 @@ export const CanvasPageView: React.FC<CanvasPageViewProps> = ({
                   </>
                 )}
                 {pagePositionLabel && (
-                  <span className="tabular-nums text-[var(--accent)] font-semibold print-hide">
+                  <span className="tabular-nums text-[var(--accent)] font-semibold print-hide whitespace-nowrap">
                     · {pagePositionLabel}
                   </span>
                 )}
                 {pasteFeedback && (
-                  <span className="text-[var(--sage)] font-medium print-hide">
+                  <span className="text-[var(--sage)] font-medium print-hide whitespace-nowrap">
                     · {pasteFeedback}
                   </span>
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 {isDaily ? (
                   <h1
-                    className={`font-display text-2xl sm:text-3xl font-bold leading-tight truncate ${
+                    className={`font-display landscape-compact-title text-xl sm:text-2xl xl:text-3xl font-bold leading-tight whitespace-nowrap truncate ${
                       chileDay.isRedDay
                         ? 'text-[#C53030] dark:text-[#F87171]'
                         : 'text-[var(--text-primary)]'
@@ -685,12 +691,12 @@ export const CanvasPageView: React.FC<CanvasPageViewProps> = ({
                       const v = e.target.value.trim();
                       if (v && v !== activeTitle) updatePage(pageId, { title: v });
                     }}
-                    className="font-display text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] bg-transparent outline-none w-full min-w-0"
+                    className="font-display landscape-compact-title text-xl sm:text-2xl xl:text-3xl font-semibold text-[var(--text-primary)] bg-transparent outline-none w-full min-w-0"
                   />
                 )}
                 {isDaily && nextHoliday && (
                   <span
-                    className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[10.5px] font-medium text-[var(--text-secondary)] shrink-0"
+                    className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[10.5px] font-medium text-[var(--text-secondary)] shrink-0 whitespace-nowrap"
                     title={`Próximo feriado oficial en Chile: ${nextHoliday.holiday.name}`}
                   >
                     <Sparkles className="w-3 h-3 text-[#C53030]" />
@@ -715,7 +721,7 @@ export const CanvasPageView: React.FC<CanvasPageViewProps> = ({
             )}
           </div>
 
-          <div className="print-hide flex items-center gap-1.5 shrink-0 flex-wrap">
+          <div className="print-hide flex items-center gap-1.5 flex-wrap w-full xl:w-auto xl:justify-end xl:shrink-0">
             {isDaily && onChangeDay && (
               <label
                 className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-panel)] text-xs text-[var(--text-secondary)] hover:border-[var(--accent)] cursor-pointer"

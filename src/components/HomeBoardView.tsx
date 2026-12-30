@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  CalendarHeart,
   Check,
   CheckSquare,
   ChevronDown,
@@ -8,9 +9,13 @@ import {
   Coffee,
   Download,
   Eraser,
+  EyeOff,
+  FileText,
   Flame,
   Hand,
   Highlighter,
+  Lightbulb,
+  ListChecks,
   Lock,
   PenLine,
   Pin,
@@ -19,13 +24,16 @@ import {
   Settings,
   SlidersHorizontal,
   Smile,
+  Sparkles,
   StickyNote,
   Strikethrough,
+  Target,
   Trash2,
   Type,
   Underline,
   Undo2,
   Unlock,
+  Users,
   X,
   Zap,
 } from 'lucide-react';
@@ -94,7 +102,7 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
     deleteStroke,
     clearPageStrokes,
   } = useAgenda();
-  const { design, activeBoardBg, activeBoardInk } = useDesign();
+  const { design, activeBoardBg, activeBoardInk, activeBoardCssStyle } = useDesign();
   const {
     hasPin,
     isPageLockedSetting,
@@ -123,6 +131,14 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
   const [corkPenOpacity, setCorkPenOpacity] = useState(1);
   const [showPenPanel, setShowPenPanel] = useState(false);
   const [showTextPopover, setShowTextPopover] = useState(false);
+  const [showQuickNoteMenu, setShowQuickNoteMenu] = useState(false);
+  const [quickCardHidden, setQuickCardHidden] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('vela-cork-main-card-hidden') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [toolbarCollapsed, setToolbarCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem('vela-cork-toolbar-collapsed') === 'true';
@@ -263,24 +279,149 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
 
   // Notebook creation & editing handled by NotebookSettingsModal
 
-  const handleAddCorkNote = async (type: 'note' | 'checklist') => {
+  const QUICK_NOTE_PRESETS: {
+    id: string;
+    label: string;
+    description: string;
+    type: 'note' | 'checklist';
+    color: string;
+    shape: string;
+    title: string;
+    content: string;
+    w: number;
+    h: number;
+    icon: React.ReactNode;
+  }[] = [
+    {
+      id: 'rayado',
+      label: 'Apunte libre',
+      description: 'Nota adhesiva clásica para ideas',
+      type: 'note',
+      color: '#FFE047',
+      shape: 'tape',
+      title: 'Apunte rápido',
+      content: '',
+      w: 28,
+      h: 30,
+      icon: <StickyNote className="w-4 h-4 text-[#D97706]" />,
+    },
+    {
+      id: 'top3',
+      label: 'Prioridades Top 3',
+      description: 'Tus 3 objetivos clave del día',
+      type: 'checklist',
+      color: '#FF6B6B',
+      shape: 'tab',
+      title: 'Prioridades Top 3',
+      content: '[ ] 1. Foco principal\n[ ] 2. Tarea clave\n[ ] 3. Cierre importante',
+      w: 29,
+      h: 31,
+      icon: <Target className="w-4 h-4 text-[#E11D48]" />,
+    },
+    {
+      id: 'lista',
+      label: 'Lista rápida',
+      description: 'Checklist interactiva con casillas',
+      type: 'checklist',
+      color: '#2DD4BF',
+      shape: 'fold',
+      title: 'Lista rápida',
+      content: '[ ] Primer pendiente\n[ ] Segundo pendiente\n[ ] Tercero',
+      w: 28,
+      h: 32,
+      icon: <ListChecks className="w-4 h-4 text-[#0D9488]" />,
+    },
+    {
+      id: 'minuta',
+      label: 'Mini minuta',
+      description: 'Reunión, acuerdos y próximo paso',
+      type: 'note',
+      color: '#6366F1',
+      shape: 'ticket',
+      title: 'Mini minuta',
+      content: 'Tema:\nAsistentes:\nAcuerdos:\nPróximo paso:',
+      w: 31,
+      h: 35,
+      icon: <Users className="w-4 h-4 text-[#4F46E5]" />,
+    },
+    {
+      id: 'habitos',
+      label: 'Hábitos de hoy',
+      description: 'Agua, pausa activa, movimiento y más',
+      type: 'checklist',
+      color: '#A3E635',
+      shape: 'capsule',
+      title: 'Hábitos de hoy',
+      content: '[ ] 2L de agua\n[ ] Pausa activa\n[ ] Caminar / ejercicio\n[ ] Lectura 15 min\n[ ] Dormir temprano',
+      w: 29,
+      h: 36,
+      icon: <Sparkles className="w-4 h-4 text-[#65A30D]" />,
+    },
+    {
+      id: 'fecha',
+      label: 'Fecha clave',
+      description: 'Evento o recordatorio destacado',
+      type: 'note',
+      color: '#F45B9D',
+      shape: 'ribbon',
+      title: 'Fecha clave',
+      content: 'Evento:\nFecha / Hora:\nDetalles:',
+      w: 27,
+      h: 30,
+      icon: <CalendarHeart className="w-4 h-4 text-[#DB2777]" />,
+    },
+    {
+      id: 'contacto',
+      label: 'Idea / Contacto',
+      description: 'Dato importante, teléfono o frase',
+      type: 'note',
+      color: '#38BDF8',
+      shape: 'polaroid',
+      title: 'Dato / Contacto',
+      content: 'Nombre / Idea:\nTeléfono / Correo:\nNota:',
+      w: 28,
+      h: 32,
+      icon: <Lightbulb className="w-4 h-4 text-[#0284C7]" />,
+    },
+  ];
+
+  const handleAddCorkPreset = async (presetId: string) => {
+    const preset = QUICK_NOTE_PRESETS.find((p) => p.id === presetId) || QUICK_NOTE_PRESETS[0];
     const offset = (corkBlocks.length % 5) * 4;
     await addBlock({
       pageId: CORK_PAGE_ID,
       dateKey: today,
-      type,
-      x: type === 'note' ? 38 + offset : 56 + offset * 0.6,
-      y: 12 + offset * 1.4,
-      w: 28,
-      h: type === 'note' ? 30 : 34,
+      type: preset.type,
+      x: 34 + offset,
+      y: 10 + offset * 1.6,
+      w: preset.w,
+      h: preset.h,
       zIndex: corkBlocks.length + 15,
-      rotation: corkBlocks.length % 2 === 0 ? -1.2 : 1.2,
-      color: type === 'note' ? '#FFE047' : '#2DD4BF',
-      title: type === 'note' ? 'Nota fijada' : 'Lista rápida',
-      content: type === 'note' ? '' : '[ ] Primera idea',
-      meta: type === 'note' ? 'shape:tape' : 'shape:fold',
+      rotation: corkBlocks.length % 2 === 0 ? -1.1 : 1.1,
+      color: preset.color,
+      title: preset.title,
+      content: preset.content,
+      meta: `shape:${preset.shape}`,
     });
+    setShowQuickNoteMenu(false);
     setCorkMode('text');
+    showToast(`«${preset.label}» añadido`);
+  };
+
+  const handleAddCorkNote = async (type: 'note' | 'checklist') => {
+    await handleAddCorkPreset(type === 'note' ? 'rayado' : 'lista');
+  };
+
+  const toggleMainQuickCard = () => {
+    setQuickCardHidden((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('vela-cork-main-card-hidden', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
   };
 
   const handleQuickReminder = async (e: React.FormEvent) => {
@@ -394,13 +535,14 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
   const closeCorkPopovers = () => {
     setShowPenPanel(false);
     setShowTextPopover(false);
+    setShowQuickNoteMenu(false);
   };
 
   return (
     <div className="flex flex-col gap-2 w-full">
       {/* Compact full-board toolbar header */}
       <div className="relative z-40 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 py-1.5 sm:px-4 sm:py-2 flex flex-col gap-1.5">
-        {(showPenPanel || showTextPopover) && (
+        {(showPenPanel || showTextPopover || showQuickNoteMenu) && (
           <div
             className="fixed inset-0 z-30"
             onClick={closeCorkPopovers}
@@ -408,24 +550,24 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
           />
         )}
 
-        <div className="relative z-40 flex flex-wrap items-center justify-between gap-2">
+        <div className="relative z-40 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Pin className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-            <div className="flex flex-wrap items-baseline gap-2 min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
               <h1
-                className={`font-display text-base sm:text-lg font-bold leading-tight tabular-nums truncate ${
-                  todayChile.isRedDay ? 'text-[#C62828]' : 'text-[var(--text-primary)]'
+                className={`font-display text-sm sm:text-base xl:text-lg font-bold leading-tight tabular-nums whitespace-nowrap truncate ${
+                  todayChile.isRedDay ? 'text-[#C62828] dark:text-[#F87171]' : 'text-[var(--text-primary)]'
                 }`}
               >
                 {formatLongDateEs(today)}
               </h1>
               {todayChile.holiday && (
-                <span className="text-[10.5px] font-semibold px-1.5 py-0.5 rounded-md bg-[#C62828]/12 text-[#C62828] whitespace-nowrap">
+                <span className="text-[10.5px] font-semibold px-1.5 py-0.5 rounded-md bg-[#C62828]/12 text-[#C62828] dark:text-[#FCA5A5] whitespace-nowrap">
                   {todayChile.holiday.name}
                 </span>
               )}
               {todayChile.saint && (
-                <span className="hidden xl:inline text-[11px] text-[var(--text-muted)] truncate">
+                <span className="hidden sm:inline text-[11px] text-[var(--text-muted)] whitespace-nowrap">
                   · Santo: {todayChile.saint}
                 </span>
               )}
@@ -624,22 +766,70 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => handleAddCorkNote('note')}
-                className="h-8 inline-flex items-center gap-1 px-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer"
-              >
-                <StickyNote className="w-3.5 h-3.5 text-[#A4792B]" />
-                <span className="hidden sm:inline">+ Nota</span>
-              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPenPanel(false);
+                    setShowTextPopover(false);
+                    setShowQuickNoteMenu((v) => !v);
+                  }}
+                  aria-expanded={showQuickNoteMenu}
+                  className={`h-8 inline-flex items-center gap-1 px-2 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                    showQuickNoteMenu
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--text-primary)] hover:border-[var(--accent)]'
+                  }`}
+                  title="Elegir tipo de apunte rápido para fijar en la pizarra"
+                >
+                  <FileText className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  <span className="hidden sm:inline">+ Apunte</span>
+                  <ChevronDown className={`w-3 h-3 transition-transform ${showQuickNoteMenu ? 'rotate-180' : ''}`} />
+                </button>
+                {showQuickNoteMenu && (
+                  <div
+                    role="menu"
+                    aria-label="Tipos de apuntes rápidos"
+                    className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 z-50 w-64 max-w-[88vw] rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-panel)]/98 backdrop-blur-md shadow-2xl p-2 space-y-1"
+                  >
+                    <p className="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                      Tipos de apuntes rápidos
+                    </p>
+                    {QUICK_NOTE_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => handleAddCorkPreset(preset.id)}
+                        className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer"
+                      >
+                        <span
+                          className="mt-0.5 w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border border-black/10"
+                          style={{ backgroundColor: `${preset.color}28` }}
+                        >
+                          {preset.icon}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-xs font-semibold text-[var(--text-primary)] leading-tight">
+                            {preset.label}
+                          </span>
+                          <span className="block text-[10.5px] text-[var(--text-muted)] leading-snug mt-0.5">
+                            {preset.description}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               <button
                 type="button"
                 onClick={() => handleAddCorkNote('checklist')}
                 className="h-8 inline-flex items-center gap-1 px-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer"
+                title="Añadir lista rápida con casillas"
               >
                 <CheckSquare className="w-3.5 h-3.5 text-[var(--sage)]" />
-                <span className="hidden sm:inline">+ Lista</span>
+                <span className="hidden md:inline">+ Lista</span>
               </button>
 
               <button
@@ -1023,8 +1213,9 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
         )}
       </div>
 
-      {/* FULL-PAGE SPATIAL BOARD (responsive height for iPad portrait & landscape) */}
+      {/* FULL-PAGE SPATIAL BOARD — synced identically across iPad & PC */}
       <div
+        style={activeBoardCssStyle}
         className={`corkboard-surface relative rounded-2xl ${
           toolbarCollapsed
             ? 'h-[calc(100dvh-118px)] sm:h-[calc(100dvh-106px)] lg:h-[calc(100dvh-76px)]'
@@ -1035,7 +1226,17 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
       >
         <PageFrame borderStyle={design.borderStyle === 'none' ? 'none' : 'thin'} className="opacity-35" />
 
-        {/* Pinned writable notepad card */}
+        {/* Pinned writable notepad card (collapsible for maximum open canvas) */}
+        {quickCardHidden ? (
+          <button
+            type="button"
+            onClick={toggleMainQuickCard}
+            className="relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--paper-border)] bg-[var(--paper-bg)]/95 text-[var(--paper-ink)] text-xs font-semibold shadow-md cursor-pointer hover:border-[var(--accent)]"
+          >
+            <FileText className="w-3.5 h-3.5 text-[var(--accent)]" />
+            <span>Mostrar apunte rápido</span>
+          </button>
+        ) : (
         <div
           className={`relative z-10 w-full md:max-w-sm rounded-sm bg-[var(--paper-bg)] text-[var(--paper-ink)] shadow-lg shadow-black/25 p-4 sm:p-5 pt-6 md:-rotate-[0.5deg] border border-[var(--paper-border)] ${
             isDrawingMode ? 'pointer-events-none select-none opacity-95' : 'pointer-events-auto'
@@ -1052,16 +1253,27 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--paper-muted)]">
               Apuntes rápidos en pizarra
             </p>
-            {corkTextDraft.length > 0 && (
+            <div className="flex items-center gap-2 shrink-0">
+              {corkTextDraft.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearCorkText}
+                  title="Borrar todo el texto"
+                  className="text-[11px] font-medium text-[#A85858] hover:underline cursor-pointer"
+                >
+                  Limpiar
+                </button>
+              )}
               <button
                 type="button"
-                onClick={handleClearCorkText}
-                title="Borrar todo el texto"
-                className="text-[11px] font-medium text-[#A85858] hover:underline cursor-pointer"
+                onClick={toggleMainQuickCard}
+                title="Ocultar tarjeta principal para tener más espacio"
+                className="p-0.5 rounded text-[var(--paper-muted)] hover:text-[var(--paper-ink)] cursor-pointer"
+                aria-label="Ocultar apunte rápido"
               >
-                Limpiar
+                <EyeOff className="w-3.5 h-3.5" />
               </button>
-            )}
+            </div>
           </div>
           <textarea
             data-cork-editor={CORK_PAGE_ID}
@@ -1137,6 +1349,7 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
             </div>
           </div>
         </div>
+        )}
 
         {/* Draggable sticky notes & checklists (keyboard-editable in Teclado and Mover modes) */}
         <BlockLayer
