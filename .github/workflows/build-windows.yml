@@ -1,0 +1,40 @@
+name: Build Windows Installer (Vela)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Instalar dependencias web
+        run: npm install --legacy-peer-deps
+
+      - name: Compilar aplicación web
+        run: npm run build
+
+      - name: Instalar dependencias de escritorio
+        working-directory: electron
+        run: npm install
+
+      - name: Generar instalador .exe de Windows
+        working-directory: electron
+        run: npm run dist:win
+
+      - name: Publicar instalador como descarga
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vela-Windows-Installer
+          path: release/*.exe
+          if-no-files-found: error

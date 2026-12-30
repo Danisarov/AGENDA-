@@ -1,0 +1,6 @@
+{
+  "name": "Vela",
+  "description": "Pizarra, cuadernos digitales y agenda privada con soporte de alta precisión para Apple Pencil, stickers, plantillas, recordatorios inteligentes y sincronización en tiempo real entre iPad y Windows.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

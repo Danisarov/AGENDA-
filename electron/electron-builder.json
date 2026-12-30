@@ -1,0 +1,44 @@
+{
+  "appId": "com.vela.agenda",
+  "productName": "Vela",
+  "directories": {
+    "output": "../release"
+  },
+  "files": [
+    "main.cjs",
+    "preload.cjs",
+    "package.json",
+    {
+      "from": "../dist",
+      "to": "dist"
+    },
+    {
+      "from": "../public/pwa-512x512.png",
+      "to": "icon.png"
+    }
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "../public/pwa-512x512.png"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Vela",
+    "artifactName": "${productName}-Setup-${version}.${ext}"
+  },
+  "portable": {
+    "artifactName": "${productName}-Portable-${version}.${ext}"
+  }
+}

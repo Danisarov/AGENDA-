@@ -1,0 +1,431 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    /* Vela Studio Futuristic Light — Arctic Glass & Electric Cobalt */
+    --surface-canvas: #F2F6FC;
+    --surface-sidebar: #E8EFF9;
+    --surface-panel: #FFFFFF;
+    --surface-subtle: #E2EAF5;
+    --border-hairline: #CBD7E8;
+    --text-primary: #0B1220;
+    --text-secondary: #2B3A52;
+    --text-muted: #5C6E8A;
+    --accent: #0284C7;
+    --accent-hover: #0369A1;
+    --accent-fg: #FFFFFF;
+    --accent-soft: rgba(2, 132, 199, 0.12);
+    --sage: #0D9488;
+    --board-bg: #E6EEF8;
+    --board-border: #B8C9DF;
+    --board-ink: #0B1220;
+    --paper-bg: #FFFFFF;
+    --paper-ink: #0F172A;
+    --paper-muted: rgba(15, 23, 42, 0.56);
+    --paper-border: rgba(15, 23, 42, 0.12);
+    --rule-color: rgba(14, 116, 144, 0.18);
+    --grid-color: rgba(14, 116, 144, 0.12);
+    --dot-color: rgba(15, 23, 42, 0.22);
+    --app-wallpaper: radial-gradient(circle at 12% 8%, rgba(56, 189, 248, 0.12), transparent 42%), radial-gradient(circle at 88% 92%, rgba(99, 102, 241, 0.08), transparent 44%);
+    --app-wallpaper-size: auto;
+    --font-display: 'Space Grotesk', 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-paper-serif: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', 'DM Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  .dark {
+    /* Vela Studio Futuristic Dark Default — Obsidian Slate & Glacial Cyan */
+    --surface-canvas: #0A0F1A;
+    --surface-sidebar: #070B14;
+    --surface-panel: #111827;
+    --surface-subtle: #1A2438;
+    --border-hairline: #25334D;
+    --text-primary: #F1F5F9;
+    --text-secondary: #CBD5E1;
+    --text-muted: #7C90B0;
+    --accent: #38BDF8;
+    --accent-hover: #7DD3FC;
+    --accent-fg: #07111E;
+    --accent-soft: rgba(56, 189, 248, 0.18);
+    --sage: #2DD4BF;
+    --board-bg: #0D1422;
+    --board-border: #1E2D45;
+    --board-ink: #F1F5F9;
+    --paper-bg: #111827;
+    --paper-ink: #F1F5F9;
+    --paper-muted: rgba(241, 245, 249, 0.6);
+    --paper-border: rgba(148, 163, 184, 0.2);
+    --rule-color: rgba(148, 163, 184, 0.16);
+    --grid-color: rgba(56, 189, 248, 0.1);
+    --dot-color: rgba(148, 163, 184, 0.24);
+    --app-wallpaper: radial-gradient(ellipse at 18% 8%, rgba(56, 189, 248, 0.14), transparent 46%), radial-gradient(ellipse at 82% 88%, rgba(99, 102, 241, 0.12), transparent 48%);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--surface-canvas);
+    background-image: var(--app-wallpaper);
+    background-size: var(--app-wallpaper-size);
+    background-attachment: fixed;
+    color: var(--text-primary);
+    overflow-x: hidden;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+.font-paper-serif {
+  font-family: var(--font-paper-serif);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp touch behavior for Apple Pencil precision canvas */
+.canvas-touch-none {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Allows single-finger horizontal page swipe when in Apple Pencil-only mode */
+.canvas-pencil-swipe {
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Background paper templates (for non-scrolling previews & templates) */
+.paper-dots {
+  background-image: radial-gradient(var(--dot-color) 1.15px, transparent 1.15px);
+  background-size: 28px 28px;
+}
+
+.paper-ruled {
+  background-image: linear-gradient(to bottom, transparent 31px, var(--rule-color) 31px, var(--rule-color) 32px);
+  background-size: 100% 32px;
+}
+
+.paper-grid {
+  background-image:
+    linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Keyboard-aligned paper editors */
+.editor-paper-ruled {
+  font-size: 15px;
+  line-height: 32px;
+  padding: 38px 36px 48px 36px;
+  background-image: linear-gradient(to bottom, transparent 31px, var(--rule-color) 31px, var(--rule-color) 32px);
+  background-size: 100% 32px;
+  background-position: 0 0;
+  background-attachment: local;
+  background-repeat: repeat;
+}
+
+.editor-paper-grid {
+  font-size: 15px;
+  line-height: 28px;
+  padding: 32px 32px 48px 32px;
+  background-image:
+    linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: 0 0;
+  background-attachment: local;
+  background-repeat: repeat;
+}
+
+.editor-paper-dots {
+  font-size: 15px;
+  line-height: 28px;
+  padding: 32px 32px 48px 32px;
+  background-image: radial-gradient(var(--dot-color) 1.15px, transparent 1.15px);
+  background-size: 28px 28px;
+  background-position: 14px 28px;
+  background-attachment: local;
+  background-repeat: repeat;
+}
+
+.editor-paper-dots-compact {
+  font-size: 13px;
+  line-height: 24px;
+  padding: 8px 6px 12px 6px;
+  background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: 12px 24px;
+  background-attachment: local;
+  background-repeat: repeat;
+}
+
+/* Futuristic precision spatial board surface (adapts dynamically to every theme) */
+.corkboard-surface {
+  background-color: var(--board-bg);
+  background-image:
+    radial-gradient(color-mix(in srgb, var(--accent) 16%, transparent) 1px, transparent 1px),
+    linear-gradient(to right, color-mix(in srgb, var(--text-primary) 4.5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--text-primary) 4.5%, transparent) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 65%);
+  background-size: 24px 24px, 72px 72px, 72px 72px, 100% 100%;
+  background-position: 0 0, 0 0, 0 0, 0 0;
+  border: 1.5px solid var(--board-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 10px 30px rgba(0, 0, 0, 0.14),
+    0 18px 42px -12px rgba(0, 0, 0, 0.28);
+  transition: background-color 220ms ease, border-color 220ms ease;
+}
+
+.dark .corkboard-surface {
+  background-color: var(--board-bg);
+  background-image:
+    radial-gradient(color-mix(in srgb, var(--accent) 22%, transparent) 1px, transparent 1px),
+    linear-gradient(to right, color-mix(in srgb, var(--text-primary) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--text-primary) 5%, transparent) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 65%);
+  background-size: 24px 24px, 72px 72px, 72px 72px, 100% 100%;
+  background-position: 0 0, 0 0, 0 0, 0 0;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 28%, var(--board-border));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 12px 36px rgba(0, 0, 0, 0.36),
+    0 22px 48px -12px rgba(0, 0, 0, 0.55);
+}
+
+/* Futuristic subtle glass surface utility */
+.glass-surface {
+  background: color-mix(in srgb, var(--surface-panel) 84%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Authentic matte E-Ink tablet style (when user explicitly selects E-Ink) */
+html[data-palette="eink"] * {
+  box-shadow: none !important;
+}
+
+html[data-palette="eink"] .print-sheet {
+  border: 1.5px solid var(--border-hairline) !important;
+}
+
+html[data-palette="eink"] .corkboard-surface {
+  background-color: #E8E8E2;
+  background-image:
+    radial-gradient(rgba(20, 20, 18, 0.11) 0.9px, transparent 0.9px),
+    radial-gradient(rgba(20, 20, 18, 0.05) 1.2px, transparent 1.2px);
+  background-size: 18px 18px, 31px 31px;
+  border: 3px solid #232321;
+}
+
+html.dark[data-palette="eink"] .corkboard-surface {
+  background-color: #1F1F1D;
+  background-image: radial-gradient(rgba(240, 240, 235, 0.1) 0.9px, transparent 0.9px);
+  background-size: 18px 18px;
+  border: 3px solid #6E6E66;
+}
+
+/* Smooth horizontal gallery / photo-swipe transitions (Day, Week, Month) */
+@keyframes gallerySlideNext {
+  0% {
+    opacity: 0.45;
+    transform: translate3d(52px, 0, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes gallerySlidePrev {
+  0% {
+    opacity: 0.45;
+    transform: translate3d(-52px, 0, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-gallery-next {
+  animation: gallerySlideNext 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-gallery-prev {
+  animation: gallerySlidePrev 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Dynamic ambient background animations for the futuristic welcome cover */
+@keyframes velaAuroraA {
+  0%, 100% {
+    transform: translate3d(-6%, -4%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(10%, 8%, 0) scale(1.18);
+  }
+}
+
+@keyframes velaAuroraB {
+  0%, 100% {
+    transform: translate3d(8%, 6%, 0) scale(1.06);
+  }
+  50% {
+    transform: translate3d(-10%, -8%, 0) scale(0.92);
+  }
+}
+
+@keyframes velaKenBurns {
+  0% {
+    transform: scale(1.02) translate3d(0%, 0%, 0);
+  }
+  100% {
+    transform: scale(1.1) translate3d(-2%, -1.5%, 0);
+  }
+}
+
+@keyframes velaDotDrift {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 36px 36px;
+  }
+}
+
+.welcome-aurora-a {
+  animation: velaAuroraA 16s ease-in-out infinite;
+  will-change: transform;
+}
+
+.welcome-aurora-b {
+  animation: velaAuroraB 21s ease-in-out infinite;
+  will-change: transform;
+}
+
+.welcome-kenburns {
+  animation: velaKenBurns 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.welcome-dot-drift {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--accent) 12%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--accent) 12%, transparent) 1px, transparent 1px);
+  background-size: 36px 36px;
+  animation: velaDotDrift 24s linear infinite;
+}
+
+/* Orientation-aware adaptive compact spacing for iPad portrait / landscape */
+@media (max-height: 760px) and (orientation: landscape) {
+  .landscape-tight-py {
+    padding-top: 0.35rem !important;
+    padding-bottom: 0.35rem !important;
+  }
+  .landscape-compact-title {
+    font-size: 1.35rem !important;
+    line-height: 1.2 !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--accent) 28%, var(--border-hairline));
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Clean PDF / Print output — light paper regardless of dark mode */
+@media print {
+  @page {
+    margin: 12mm;
+    size: auto;
+  }
+
+  html,
+  body,
+  .dark,
+  .dark body {
+    background: #FFFFFF !important;
+    background-image: none !important;
+    color: #0F172A !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+  header,
+  nav,
+  .print-hide {
+    display: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .print-sheet {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    border: 1px solid #CBD5E1 !important;
+    box-shadow: none !important;
+    min-height: 245mm !important;
+    height: auto !important;
+    overflow: visible !important;
+    break-inside: avoid;
+  }
+
+  .print-sheet textarea,
+  .print-sheet input {
+    color: #0F172A !important;
+  }
+
+  .print-title {
+    color: #0F172A !important;
+    border-bottom: 1px solid #CBD5E1;
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+  }
+
+  .gallery-swipe-stage,
+  .gallery-swipe-stage > div {
+    transform: none !important;
+    box-shadow: none !important;
+  }
+}

@@ -1,0 +1,166 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user preferences and theme settings for Vela.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+        "defaultTemplate": { "type": "string", "enum": ["blank", "dots", "ruled", "grid", "cornell", "schedule", "meeting", "wellness", "checklist", "minutes", "attendance", "project_plan", "client_follow", "weekly_report", "inventory_orders", "expenses"] },
+        "pencilOnlyDefault": { "type": "boolean" },
+        "seeded": { "type": "boolean" },
+        "designJson": { "type": "string", "maxLength": 4000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "theme", "defaultTemplate", "pencilOnlyDefault", "seeded", "updatedAt"]
+    },
+    "Folder": {
+      "title": "Folder",
+      "description": "Notebook folder for organizing work, personal, and custom pages.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "color": { "type": "string", "maxLength": 20 },
+        "kind": { "type": "string", "enum": ["work", "personal", "custom"] },
+        "order": { "type": "number" },
+        "styleJson": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "color", "kind", "order", "createdAt", "updatedAt"]
+    },
+    "AgendaPage": {
+      "title": "AgendaPage",
+      "description": "Daily, weekly, monthly planner sheet or OneNote-style notebook page.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "folderId": { "type": "string", "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["daily", "weekly", "monthly", "note"] },
+        "dateKey": { "type": "string", "maxLength": 20 },
+        "template": { "type": "string", "enum": ["blank", "dots", "ruled", "grid", "cornell", "schedule", "meeting", "wellness", "checklist", "minutes", "attendance", "project_plan", "client_follow", "weekly_report", "inventory_orders", "expenses"] },
+        "tags": { "type": "array" },
+        "contentText": { "type": "string", "maxLength": 10000 },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "folderId", "kind", "dateKey", "template", "tags", "contentText", "pinned", "createdAt", "updatedAt"]
+    },
+    "Stroke": {
+      "title": "Stroke",
+      "description": "Vector handwriting stroke drawn with Apple Pencil, stylus, or mouse.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pageId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tool": { "type": "string", "enum": ["pen", "fineliner", "calligraphy", "brush", "highlighter", "eraser"] },
+        "color": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "width": { "type": "number" },
+        "opacity": { "type": "number" },
+        "points": { "type": "string", "minLength": 1, "maxLength": 40000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "pageId", "tool", "color", "width", "opacity", "points", "createdAt"]
+    },
+    "CanvasBlock": {
+      "title": "CanvasBlock",
+      "description": "Draggable OneNote-style block (note, checklist, image, link, sticker) placed on a page.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pageId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "maxLength": 20 },
+        "type": { "type": "string", "enum": ["note", "checklist", "image", "link", "sticker"] },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "w": { "type": "number" },
+        "h": { "type": "number" },
+        "zIndex": { "type": "number" },
+        "rotation": { "type": "number" },
+        "color": { "type": "string", "maxLength": 32 },
+        "title": { "type": "string", "maxLength": 200 },
+        "content": { "type": "string", "maxLength": 250000 },
+        "meta": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "pageId", "dateKey", "type", "x", "y", "w", "h", "zIndex", "rotation", "color", "title", "content", "meta", "createdAt", "updatedAt"]
+    },
+    "Reminder": {
+      "title": "Reminder",
+      "description": "Smart reminder or scheduled task linked to a calendar date.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "dueDate": { "type": "string", "maxLength": 16 },
+        "dueTime": { "type": "string", "maxLength": 10 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "category": { "type": "string", "enum": ["work", "personal", "health", "finance", "general"] },
+        "repeat": { "type": "string", "enum": ["none", "daily", "weekly", "monthly"] },
+        "completed": { "type": "boolean" },
+        "tags": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "notes", "dueDate", "dueTime", "priority", "category", "repeat", "completed", "tags", "createdAt", "updatedAt"]
+    },
+    "CustomTemplate": {
+      "title": "CustomTemplate",
+      "description": "Customizable page template created by the user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "baseStyle": { "type": "string", "enum": ["blank", "dots", "ruled", "grid", "cornell", "schedule", "meeting", "wellness", "checklist", "minutes", "attendance", "project_plan", "client_follow", "weekly_report", "inventory_orders", "expenses"] },
+        "sectionsText": { "type": "string", "maxLength": 3000 },
+        "accentColor": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "baseStyle", "sectionsText", "accentColor", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "User settings and theme preferences strictly private to the owner."
+    },
+    "/users/{userId}/folders/{folderId}": {
+      "schema": { "$ref": "Folder" },
+      "description": "Notebook folders owned by the user."
+    },
+    "/users/{userId}/pages/{pageId}": {
+      "schema": { "$ref": "AgendaPage" },
+      "description": "Planner spreads (monthly, weekly, daily) and notebook pages owned by the user."
+    },
+    "/users/{userId}/strokes/{strokeId}": {
+      "schema": { "$ref": "Stroke" },
+      "description": "Real-time synchronized Apple Pencil drawing strokes scoped by pageId."
+    },
+    "/users/{userId}/blocks/{blockId}": {
+      "schema": { "$ref": "CanvasBlock" },
+      "description": "Draggable OneNote-style blocks (notes, checklists, images, links, stickers) owned by the user."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "Reminder" },
+      "description": "Smart reminders and tasks owned by the user."
+    },
+    "/users/{userId}/templates/{templateId}": {
+      "schema": { "$ref": "CustomTemplate" },
+      "description": "Customizable page templates owned by the user."
+    }
+  }
+}

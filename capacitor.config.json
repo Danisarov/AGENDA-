@@ -1,0 +1,21 @@
+{
+  "appId": "com.vela.agenda",
+  "appName": "Vela",
+  "webDir": "dist",
+  "backgroundColor": "#1B1613",
+  "ios": {
+    "contentInset": "automatic",
+    "allowsLinkPreview": false,
+    "scrollEnabled": true
+  },
+  "server": {
+    "iosScheme": "capacitor",
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "backgroundColor": "#1B1613",
+      "showSpinner": false
+    }
+  }
+}

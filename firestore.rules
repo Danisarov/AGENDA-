@@ -1,0 +1,280 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerPath(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTemplateName(t) {
+      return t in ['blank', 'dots', 'ruled', 'grid', 'cornell', 'schedule', 'meeting', 'wellness', 'checklist', 'minutes', 'attendance', 'project_plan', 'client_follow', 'weekly_report', 'inventory_orders', 'expenses'];
+    }
+
+    function isValidTagList(tags) {
+      return tags is list && tags.size() <= 10 && (tags.size() == 0 || (tags[0] is string && tags[0].size() <= 40));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidProfile(data, userId) {
+      return data.ownerId == userId
+        && data.displayName is string && data.displayName.size() <= 100
+        && data.theme in ['light', 'dark', 'system']
+        && isValidTemplateName(data.defaultTemplate)
+        && data.pencilOnlyDefault is bool
+        && data.seeded is bool
+        && (!('designJson' in data) || (data.designJson is string && data.designJson.size() <= 4000))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFolder(data, userId) {
+      return data.id is string && isValidId(data.id)
+        && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.color is string && data.color.size() <= 20
+        && data.kind in ['work', 'personal', 'custom']
+        && data.order is number && data.order >= 0 && data.order <= 9999
+        && (!('styleJson' in data) || (data.styleJson is string && data.styleJson.size() <= 2000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPage(data, userId) {
+      return data.id is string && isValidId(data.id)
+        && data.ownerId == userId
+        && data.title is string && data.title.size() <= 160
+        && data.folderId is string && data.folderId.size() <= 128
+        && data.kind in ['daily', 'weekly', 'monthly', 'note']
+        && data.dateKey is string && data.dateKey.size() <= 20
+        && isValidTemplateName(data.template)
+        && isValidTagList(data.tags)
+        && data.contentText is string && data.contentText.size() <= 10000
+        && data.pinned is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStroke(data, userId) {
+      return data.id is string && isValidId(data.id)
+        && data.ownerId == userId
+        && data.pageId is string && isValidId(data.pageId)
+        && data.tool in ['pen', 'fineliner', 'calligraphy', 'brush', 'highlighter', 'eraser']
+        && data.color is string && data.color.size() >= 1 && data.color.size() <= 32
+        && data.width is number && data.width >= 0.5 && data.width <= 60
+        && data.opacity is number && data.opacity >= 0.05 && data.opacity <= 1
+        && data.points is string && data.points.size() >= 1 && data.points.size() <= 40000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBlock(data, userId) {
+      return data.id is string && isValidId(data.id)
+        && data.ownerId == userId
+        && data.pageId is string && isValidId(data.pageId)
+        && data.dateKey is string && data.dateKey.size() <= 20
+        && data.type in ['note', 'checklist', 'image', 'link', 'sticker']
+        && data.x is number && data.x >= 0 && data.x <= 100
+        && data.y is number && data.y >= 0 && data.y <= 100
+        && data.w is number && data.w >= 4 && data.w <= 100
+        && data.h is number && data.h >= 4 && data.h <= 100
+        && data.zIndex is number && data.zIndex >= 0 && data.zIndex <= 10000
+        && data.rotation is number && data.rotation >= -180 && data.rotation <= 180
+        && data.color is string && data.color.size() <= 32
+        && data.title is string && data.title.size() <= 200
+        && data.content is string && data.content.size() <= 250000
+        && data.meta is string && data.meta.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReminder(data, userId) {
+      return data.id is string && isValidId(data.id)
+        && data.ownerId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.notes is string && data.notes.size() <= 1000
+        && data.dueDate is string && data.dueDate.size() <= 16
+        && data.dueTime is string && data.dueTime.size() <= 10
+        && data.priority in ['low', 'medium', 'high']
+        && data.category in ['work', 'personal', 'health', 'finance', 'general']
+        && data.repeat in ['none', 'daily', 'weekly', 'monthly']
+        && data.completed is bool
+        && isValidTagList(data.tags)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomTemplate(data, userId) {
+      return data.id is string && isValidId(data.id)
+        && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isValidTemplateName(data.baseStyle)
+        && data.sectionsText is string && data.sectionsText.size() <= 3000
+        && data.accentColor is string && data.accentColor.size() <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules (Strictly isolated per authenticated user UID) ---
+
+    // 1. User Profile / Preferences
+    match /users/{userId}/profile/{docId} {
+      allow get: if isOwnerPath(userId) && isValidId(docId);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(docId)
+        && isValidProfile(incoming(), userId)
+        && incoming().keys().hasAll(['ownerId', 'displayName', 'theme', 'defaultTemplate', 'pencilOnlyDefault', 'seeded', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'displayName', 'theme', 'defaultTemplate', 'pencilOnlyDefault', 'seeded', 'designJson', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(userId) && isValidId(docId)
+        && isValidProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'theme', 'defaultTemplate', 'pencilOnlyDefault', 'seeded', 'designJson', 'updatedAt']);
+      allow delete: if isOwnerPath(userId) && isValidId(docId);
+    }
+
+    // 2. Folders
+    match /users/{userId}/folders/{folderId} {
+      allow get: if isOwnerPath(userId) && isValidId(folderId);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(folderId)
+        && isValidFolder(incoming(), userId)
+        && incoming().id == folderId
+        && incoming().keys().hasAll(['id', 'ownerId', 'name', 'color', 'kind', 'order', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['id', 'ownerId', 'name', 'color', 'kind', 'order', 'styleJson', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(userId) && isValidId(folderId)
+        && isValidFolder(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color', 'kind', 'order', 'styleJson', 'updatedAt']);
+      allow delete: if isOwnerPath(userId) && isValidId(folderId);
+    }
+
+    // 3. Pages
+    match /users/{userId}/pages/{pageId} {
+      allow get: if isOwnerPath(userId) && isValidId(pageId);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(pageId)
+        && isValidPage(incoming(), userId)
+        && incoming().id == pageId
+        && incoming().keys().hasAll(['id', 'ownerId', 'title', 'folderId', 'kind', 'dateKey', 'template', 'tags', 'contentText', 'pinned', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['id', 'ownerId', 'title', 'folderId', 'kind', 'dateKey', 'template', 'tags', 'contentText', 'pinned', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(userId) && isValidId(pageId)
+        && isValidPage(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'folderId', 'template', 'tags', 'contentText', 'pinned', 'updatedAt']);
+      allow delete: if isOwnerPath(userId) && isValidId(pageId);
+    }
+
+    // 4. Strokes (Apple Pencil real-time sync)
+    match /users/{userId}/strokes/{strokeId} {
+      allow get: if isOwnerPath(userId) && isValidId(strokeId);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(strokeId)
+        && isValidStroke(incoming(), userId)
+        && incoming().id == strokeId
+        && incoming().keys().hasAll(['id', 'ownerId', 'pageId', 'tool', 'color', 'width', 'opacity', 'points', 'createdAt'])
+        && incoming().keys().hasOnly(['id', 'ownerId', 'pageId', 'tool', 'color', 'width', 'opacity', 'points', 'createdAt'])
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isOwnerPath(userId) && isValidId(strokeId);
+    }
+
+    // 5. Blocks (Notes, Checklists, Images, Links, Stickers)
+    match /users/{userId}/blocks/{blockId} {
+      allow get: if isOwnerPath(userId) && isValidId(blockId);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(blockId)
+        && isValidBlock(incoming(), userId)
+        && incoming().id == blockId
+        && incoming().keys().hasAll(['id', 'ownerId', 'pageId', 'dateKey', 'type', 'x', 'y', 'w', 'h', 'zIndex', 'rotation', 'color', 'title', 'content', 'meta', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['id', 'ownerId', 'pageId', 'dateKey', 'type', 'x', 'y', 'w', 'h', 'zIndex', 'rotation', 'color', 'title', 'content', 'meta', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(userId) && isValidId(blockId)
+        && isValidBlock(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().pageId == existing().pageId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['x', 'y', 'w', 'h', 'zIndex', 'rotation', 'color', 'title', 'content', 'meta', 'updatedAt']);
+      allow delete: if isOwnerPath(userId) && isValidId(blockId);
+    }
+
+    // 6. Reminders
+    match /users/{userId}/reminders/{reminderId} {
+      allow get: if isOwnerPath(userId) && isValidId(reminderId);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(reminderId)
+        && isValidReminder(incoming(), userId)
+        && incoming().id == reminderId
+        && incoming().keys().hasAll(['id', 'ownerId', 'title', 'notes', 'dueDate', 'dueTime', 'priority', 'category', 'repeat', 'completed', 'tags', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['id', 'ownerId', 'title', 'notes', 'dueDate', 'dueTime', 'priority', 'category', 'repeat', 'completed', 'tags', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(userId) && isValidId(reminderId)
+        && isValidReminder(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'dueDate', 'dueTime', 'priority', 'category', 'repeat', 'completed', 'tags', 'updatedAt']);
+      allow delete: if isOwnerPath(userId) && isValidId(reminderId);
+    }
+
+    // 7. Custom Templates
+    match /users/{userId}/templates/{templateId} {
+      allow get: if isOwnerPath(userId) && isValidId(templateId);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(templateId)
+        && isValidCustomTemplate(incoming(), userId)
+        && incoming().id == templateId
+        && incoming().keys().hasAll(['id', 'ownerId', 'name', 'baseStyle', 'sectionsText', 'accentColor', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['id', 'ownerId', 'name', 'baseStyle', 'sectionsText', 'accentColor', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(userId) && isValidId(templateId)
+        && isValidCustomTemplate(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'baseStyle', 'sectionsText', 'accentColor', 'updatedAt']);
+      allow delete: if isOwnerPath(userId) && isValidId(templateId);
+    }
+  }
+}
