@@ -1,17 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
+  CloudRain,
+  Coffee,
   Copy,
   Eraser,
   ExternalLink,
+  Flame,
   GripHorizontal,
+  Heart,
   Minus,
   Palette,
+  Paperclip,
+  Pin,
   Plus,
   RotateCw,
   Shapes,
+  Smile,
+  Star,
   Trash2,
   X,
+  Zap,
 } from 'lucide-react';
 import { isDarkColor } from '../lib/designThemes';
 import { extractDomain, normalizeUrl } from '../lib/imageUtils';
@@ -64,6 +73,35 @@ const NOTE_SHAPES: { id: NoteShapeId; label: string }[] = [
   { id: 'capsule', label: 'Cápsula' },
 ];
 
+export type PinIconId =
+  | 'red'
+  | 'gold'
+  | 'cyan'
+  | 'emerald'
+  | 'pink'
+  | 'violet'
+  | 'obsidian'
+  | 'clip'
+  | 'star'
+  | 'heart'
+  | 'zap'
+  | 'none';
+
+export const PIN_STYLES: { id: PinIconId; label: string; color: string; kind: 'tack' | 'icon' | 'none' }[] = [
+  { id: 'red', label: 'Chinche roja', color: '#DC4A4A', kind: 'tack' },
+  { id: 'gold', label: 'Chinche dorada', color: '#EAB308', kind: 'tack' },
+  { id: 'cyan', label: 'Chinche cian', color: '#06B6D4', kind: 'tack' },
+  { id: 'emerald', label: 'Chinche verde', color: '#10B981', kind: 'tack' },
+  { id: 'pink', label: 'Chinche fucsia', color: '#EC4899', kind: 'tack' },
+  { id: 'violet', label: 'Chinche violeta', color: '#8B5CF6', kind: 'tack' },
+  { id: 'obsidian', label: 'Chinche negra', color: '#1E293B', kind: 'tack' },
+  { id: 'clip', label: 'Clip metálico', color: '#64748B', kind: 'icon' },
+  { id: 'star', label: 'Estrella', color: '#F59E0B', kind: 'icon' },
+  { id: 'heart', label: 'Corazón', color: '#F43F5E', kind: 'icon' },
+  { id: 'zap', label: 'Rayo', color: '#38BDF8', kind: 'icon' },
+  { id: 'none', label: 'Sin chinche', color: 'transparent', kind: 'none' },
+];
+
 function getBlockShape(meta?: string): NoteShapeId {
   if (!meta) return 'classic';
   const m = meta.match(/(?:^|\|)shape:([a-z]+)/);
@@ -72,13 +110,112 @@ function getBlockShape(meta?: string): NoteShapeId {
   return found ? found.id : 'classic';
 }
 
-function setBlockShapeMeta(meta: string | undefined, shape: NoteShapeId): string {
+function getBlockPin(meta?: string, defaultPin: PinIconId = 'none'): PinIconId {
+  if (!meta) return defaultPin;
+  const m = meta.match(/(?:^|\|)pin:([a-z]+)/);
+  if (!m) return defaultPin;
+  const found = PIN_STYLES.find((p) => p.id === m[1]);
+  return found ? found.id : defaultPin;
+}
+
+function isDailyPinBlock(meta?: string): boolean {
+  return !!meta && meta.split('|').includes('kind:daily-pin');
+}
+
+function setMetaToken(meta: string | undefined, key: string, value: string): string {
+  const prefix = `${key}:`;
   const parts = (meta || '')
     .split('|')
-    .filter((p) => p && !p.startsWith('shape:'));
-  parts.push(`shape:${shape}`);
+    .filter((p) => p && !p.startsWith(prefix));
+  parts.push(`${prefix}${value}`);
   return parts.join('|');
 }
+
+function setBlockShapeMeta(meta: string | undefined, shape: NoteShapeId): string {
+  return setMetaToken(meta, 'shape', shape);
+}
+
+interface DailyPinPayload {
+  text: string;
+  intention: string;
+  mood: string;
+}
+
+function parseDailyPinContent(raw: string): DailyPinPayload {
+  if (!raw) return { text: '', intention: '', mood: '' };
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('{')) {
+    try {
+      const obj = JSON.parse(trimmed) as Partial<DailyPinPayload>;
+      return {
+        text: typeof obj.text === 'string' ? obj.text : '',
+        intention: typeof obj.intention === 'string' ? obj.intention : '',
+        mood: typeof obj.mood === 'string' ? obj.mood : '',
+      };
+    } catch {
+      // fallback to plain text
+    }
+  }
+  return { text: raw, intention: '', mood: '' };
+}
+
+function serializeDailyPinContent(payload: DailyPinPayload): string {
+  return JSON.stringify(payload);
+}
+
+const DAILY_MOOD_OPTIONS = [
+  { id: 'calma', label: 'Tranquila', icon: <Coffee className="w-3.5 h-3.5" /> },
+  { id: 'enfoque', label: 'Enfocada', icon: <Flame className="w-3.5 h-3.5" /> },
+  { id: 'energia', label: 'Energética', icon: <Zap className="w-3.5 h-3.5" /> },
+  { id: 'feliz', label: 'Animada', icon: <Smile className="w-3.5 h-3.5" /> },
+  { id: 'baja', label: 'Descansando', icon: <CloudRain className="w-3.5 h-3.5" /> },
+];
+
+const PinDecorator: React.FC<{ pinId: PinIconId; onPointerDown?: (e: React.PointerEvent) => void }> = ({
+  pinId,
+  onPointerDown,
+}) => {
+  if (pinId === 'none') return null;
+  const def = PIN_STYLES.find((p) => p.id === pinId) || PIN_STYLES[0];
+  const interactiveCls = onPointerDown
+    ? 'pointer-events-auto cursor-grab active:cursor-grabbing'
+    : 'pointer-events-none';
+
+  if (def.kind === 'tack') {
+    return (
+      <span
+        aria-hidden="true"
+        onPointerDown={onPointerDown}
+        style={{ backgroundColor: def.color }}
+        className={`${interactiveCls} absolute -top-2.5 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full shadow-md shadow-black/35 border-2 border-white/75 flex items-center justify-center z-20 transition-transform hover:scale-110`}
+      >
+        <span className="w-1.5 h-1.5 rounded-full bg-white/65 -translate-x-[1px] -translate-y-[1px]" />
+      </span>
+    );
+  }
+
+  const IconEl =
+    pinId === 'clip' ? (
+      <Paperclip className="w-3.5 h-3.5" />
+    ) : pinId === 'star' ? (
+      <Star className="w-3.5 h-3.5 fill-current" />
+    ) : pinId === 'heart' ? (
+      <Heart className="w-3.5 h-3.5 fill-current" />
+    ) : (
+      <Zap className="w-3.5 h-3.5 fill-current" />
+    );
+
+  return (
+    <span
+      aria-hidden="true"
+      onPointerDown={onPointerDown}
+      style={{ color: pinId === 'clip' ? '#FFFFFF' : '#FFFFFF', backgroundColor: def.color }}
+      className={`${interactiveCls} absolute -top-3 left-1/2 -translate-x-1/2 w-6 h-6 rounded-full shadow-md shadow-black/35 border-2 border-white/80 flex items-center justify-center z-20 transition-transform hover:scale-110`}
+    >
+      {IconEl}
+    </span>
+  );
+};
 
 const ShapePreview: React.FC<{ shape: NoteShapeId; color: string }> = ({ shape, color }) => {
   const fill = color && color !== 'transparent' ? color : '#FFE047';
@@ -140,6 +277,7 @@ export const BlockLayer: React.FC<BlockLayerProps> = ({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [colorPopoverId, setColorPopoverId] = useState<string | null>(null);
   const [shapePopoverId, setShapePopoverId] = useState<string | null>(null);
+  const [pinPopoverId, setPinPopoverId] = useState<string | null>(null);
   const [confirmClearId, setConfirmClearId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Partial<CanvasBlock>>>({});
   const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
@@ -170,6 +308,7 @@ export const BlockLayer: React.FC<BlockLayerProps> = ({
       setSelectedId(null);
       setColorPopoverId(null);
       setShapePopoverId(null);
+      setPinPopoverId(null);
       setConfirmClearId(null);
     };
     window.addEventListener('luma-deselect-blocks', clearSelect);
@@ -352,6 +491,7 @@ export const BlockLayer: React.FC<BlockLayerProps> = ({
         setSelectedId(null);
         setColorPopoverId(null);
         setShapePopoverId(null);
+        setPinPopoverId(null);
         setConfirmClearId(null);
       }}
     >
@@ -361,7 +501,9 @@ export const BlockLayer: React.FC<BlockLayerProps> = ({
         const isSelected = selectedId === b.id && allowSelect;
         const isSticker = b.type === 'sticker';
         const isNoteOrList = b.type === 'note' || b.type === 'checklist';
+        const isDailyPin = b.type === 'note' && isDailyPinBlock(b.meta);
         const shape = isNoteOrList ? getBlockShape(b.meta) : 'classic';
+        const pinId = isNoteOrList ? getBlockPin(b.meta, isDailyPin ? 'red' : 'none') : 'none';
 
         const cardBg = b.color && b.color !== 'transparent' ? b.color : undefined;
         const bgIsDark = cardBg ? isDarkColor(cardBg) : false;
@@ -471,7 +613,7 @@ export const BlockLayer: React.FC<BlockLayerProps> = ({
             )}
 
             {/* Shape decorative elements floating outside overflow-hidden body */}
-            {isNoteOrList && shape === 'tape' && (
+            {isNoteOrList && shape === 'tape' && pinId === 'none' && (
               <span
                 aria-hidden="true"
                 onPointerDown={(e) => handleDragStart(e, raw, 'move')}
@@ -487,6 +629,14 @@ export const BlockLayer: React.FC<BlockLayerProps> = ({
                 className={`pointer-events-auto cursor-grab active:cursor-grabbing absolute -top-3.5 left-0 h-4 px-3 rounded-t-lg border-t border-l border-r ${
                   bgIsDark ? 'border-white/20' : 'border-black/15'
                 } z-10`}
+              />
+            )}
+
+            {/* Customizable Chinche / Pin Icon (always draggable to reposition the card) */}
+            {isNoteOrList && pinId !== 'none' && (
+              <PinDecorator
+                pinId={pinId}
+                onPointerDown={(e) => handleDragStart(e, raw, 'move')}
               />
             )}
 
@@ -536,10 +686,11 @@ export const BlockLayer: React.FC<BlockLayerProps> = ({
                 {/* Color Picker */}
                 {isNoteOrList && (
                   <div className="relative">
-                    <button
+                        <button
                       type="button"
                       onClick={() => {
                         setShapePopoverId(null);
+                        setPinPopoverId(null);
                         setColorPopoverId(colorPopoverId === raw.id ? null : raw.id);
                       }}
                       title="Color de nota"
@@ -586,6 +737,83 @@ export const BlockLayer: React.FC<BlockLayerProps> = ({
                   </div>
                 )}
 
+                {/* Chinche / Pin Icon Picker */}
+                {isNoteOrList && (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setColorPopoverId(null);
+                        setShapePopoverId(null);
+                        setPinPopoverId(pinPopoverId === raw.id ? null : raw.id);
+                      }}
+                      title="Elegir icono de chinche"
+                      aria-label="Icono de chinche"
+                      className={`p-1 rounded hover:bg-[var(--surface-subtle)] cursor-pointer inline-flex items-center gap-0.5 ${
+                        pinId !== 'none'
+                          ? 'text-[var(--accent)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--accent)]'
+                      }`}
+                    >
+                      <Pin className="w-3.5 h-3.5" />
+                    </button>
+                    {pinPopoverId === raw.id && (
+                      <div className="absolute left-0 top-full mt-1.5 z-[60] w-56 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-panel)] p-2.5 shadow-2xl">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
+                          Icono de chinche
+                        </p>
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {PIN_STYLES.map((ps) => {
+                            const active = pinId === ps.id;
+                            return (
+                              <button
+                                key={ps.id}
+                                type="button"
+                                onClick={() => {
+                                  onUpdate(raw.id, { meta: setMetaToken(raw.meta, 'pin', ps.id) });
+                                  setPinPopoverId(null);
+                                }}
+                                title={ps.label}
+                                className={`h-9 rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+                                  active
+                                    ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                                    : 'border-[var(--border-hairline)] hover:border-[var(--accent)]'
+                                }`}
+                              >
+                                {ps.kind === 'tack' ? (
+                                  <span
+                                    className="w-4 h-4 rounded-full border border-white/80 shadow-xs flex items-center justify-center"
+                                    style={{ backgroundColor: ps.color }}
+                                  >
+                                    <span className="w-1 h-1 rounded-full bg-white/70 -translate-x-[0.5px] -translate-y-[0.5px]" />
+                                  </span>
+                                ) : ps.kind === 'icon' ? (
+                                  <span
+                                    className="w-5 h-5 rounded-full text-white flex items-center justify-center"
+                                    style={{ backgroundColor: ps.color }}
+                                  >
+                                    {ps.id === 'clip' ? (
+                                      <Paperclip className="w-3 h-3" />
+                                    ) : ps.id === 'star' ? (
+                                      <Star className="w-3 h-3 fill-current" />
+                                    ) : ps.id === 'heart' ? (
+                                      <Heart className="w-3 h-3 fill-current" />
+                                    ) : (
+                                      <Zap className="w-3 h-3 fill-current" />
+                                    )}
+                                  </span>
+                                ) : (
+                                  <X className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Post-It Shape Picker */}
                 {isNoteOrList && (
                   <div className="relative">
@@ -593,6 +821,7 @@ export const BlockLayer: React.FC<BlockLayerProps> = ({
                       type="button"
                       onClick={() => {
                         setColorPopoverId(null);
+                        setPinPopoverId(null);
                         setShapePopoverId(shapePopoverId === raw.id ? null : raw.id);
                       }}
                       title="Forma de post-it"
@@ -702,8 +931,117 @@ export const BlockLayer: React.FC<BlockLayerProps> = ({
               </div>
             )}
 
+            {/* Daily-Pin Lined Notepad Card (Apunte con chinche + intención + ánimo) */}
+            {b.type === 'note' && isDailyPin && (() => {
+              const payload = parseDailyPinContent(b.content);
+              const ruleColor = bgIsDark ? 'rgba(255,255,255,0.2)' : 'rgba(15,23,42,0.16)';
+              const dividerColor = bgIsDark ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.14)';
+              const mutedCls = bgIsDark ? 'text-white/65' : 'text-slate-500';
+              const updatePayload = (patch: Partial<DailyPinPayload>, immediate = false) => {
+                const nextJson = serializeDailyPinContent({ ...payload, ...patch });
+                if (immediate) commitTextField(raw, 'content', nextJson);
+                else scheduleTextSave(raw, 'content', nextJson);
+              };
+              return (
+                <div
+                  className={`relative z-10 w-full h-full flex flex-col overflow-hidden p-4 pt-5 ${
+                    bgIsDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'
+                  }`}
+                >
+                  <div
+                    onPointerDown={(e) => handleDragStart(e, raw, 'move')}
+                    className={`flex items-center justify-between gap-2 pb-1.5 ${
+                      interactive ? 'cursor-grab active:cursor-grabbing' : ''
+                    }`}
+                  >
+                    <input
+                      type="text"
+                      value={b.title}
+                      disabled={!canEditText}
+                      placeholder="APUNTES RÁPIDOS EN PIZARRA"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedId(raw.id);
+                      }}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onChange={(e) => scheduleTextSave(raw, 'title', e.target.value)}
+                      onBlur={(e) => commitTextField(raw, 'title', e.target.value)}
+                      className={`w-full bg-transparent text-[11px] font-semibold uppercase tracking-wider outline-none ${mutedCls}`}
+                    />
+                  </div>
+                  <textarea
+                    value={payload.text}
+                    disabled={!canEditText}
+                    placeholder="Elige «Teclado» para escribir aquí... (guardado automático)"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedId(raw.id);
+                    }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onChange={(e) => updatePayload({ text: e.target.value })}
+                    onBlur={(e) => updatePayload({ text: e.target.value }, true)}
+                    className="mt-1 w-full flex-1 bg-transparent resize-none outline-none text-[13px] leading-[24px] placeholder:opacity-55 cursor-text"
+                    style={{
+                      backgroundImage: `linear-gradient(to bottom, transparent 23px, ${ruleColor} 23px, ${ruleColor} 24px)`,
+                      backgroundSize: '100% 24px',
+                      backgroundAttachment: 'local',
+                      paddingTop: '2px',
+                    }}
+                  />
+                  <div
+                    className="mt-2 pt-2 space-y-1.5 shrink-0"
+                    style={{ borderTop: `1px solid ${dividerColor}` }}
+                  >
+                    <input
+                      type="text"
+                      value={payload.intention}
+                      disabled={!canEditText}
+                      placeholder="Intención de hoy..."
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedId(raw.id);
+                      }}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onChange={(e) => updatePayload({ intention: e.target.value })}
+                      onBlur={(e) => updatePayload({ intention: e.target.value }, true)}
+                      className="w-full bg-transparent text-xs font-medium outline-none placeholder:opacity-55"
+                    />
+                    <div className="flex items-center justify-between gap-1">
+                      <span className={`text-[10px] uppercase tracking-wider font-semibold ${mutedCls}`}>
+                        Ánimo
+                      </span>
+                      <div className="flex items-center gap-0.5">
+                        {DAILY_MOOD_OPTIONS.map((m) => {
+                          const active = payload.mood === m.id;
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                updatePayload({ mood: active ? '' : m.id }, true);
+                              }}
+                              onPointerDown={(e) => e.stopPropagation()}
+                              title={m.label}
+                              className={`p-1 rounded-md cursor-pointer transition-colors ${
+                                active
+                                  ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                                  : `${mutedCls} hover:bg-black/10`
+                              }`}
+                            >
+                              {m.icon}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Sticky Note Content */}
-            {b.type === 'note' && (
+            {b.type === 'note' && !isDailyPin && (
               <div
                 className={`relative z-10 w-full h-full flex flex-col overflow-hidden ${
                   shape === 'polaroid'

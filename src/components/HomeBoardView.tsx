@@ -5,26 +5,24 @@ import {
   CheckSquare,
   ChevronDown,
   ChevronUp,
-  CloudRain,
-  Coffee,
   Download,
   Eraser,
-  EyeOff,
   FileText,
-  Flame,
   Hand,
+  Heart,
   Highlighter,
   Lightbulb,
   ListChecks,
   Lock,
+  Paperclip,
   PenLine,
   Pin,
   Plus,
   RotateCcw,
   Settings,
   SlidersHorizontal,
-  Smile,
   Sparkles,
+  Star,
   StickyNote,
   Strikethrough,
   Target,
@@ -44,9 +42,9 @@ import { getChileDayInfo } from '../lib/chileCalendar';
 import { formatLongDateEs, formatShortDateEs, todayKey } from '../lib/dateUtils';
 import { isDarkColor } from '../lib/designThemes';
 import { exportPageToPdf } from '../lib/pdfExporter';
-import { HIGHLIGHTER_PALETTE, getTextFormatCss, usePageTextFormat } from '../lib/textFormat';
+import { HIGHLIGHTER_PALETTE, usePageTextFormat } from '../lib/textFormat';
 import { CanvasMode, Folder, Stroke, parseFolderStyle } from '../types';
-import { BlockLayer } from './BlockLayer';
+import { BlockLayer, PIN_STYLES, PinIconId } from './BlockLayer';
 import { DrawingCanvas } from './DrawingCanvas';
 import { INK_PALETTE, PEN_TYPES } from './DrawingToolbar';
 import { NotebookIcon } from './NotebookIcon';
@@ -132,13 +130,8 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
   const [showPenPanel, setShowPenPanel] = useState(false);
   const [showTextPopover, setShowTextPopover] = useState(false);
   const [showQuickNoteMenu, setShowQuickNoteMenu] = useState(false);
-  const [quickCardHidden, setQuickCardHidden] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('vela-cork-main-card-hidden') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [newPinIcon, setNewPinIcon] = useState<PinIconId>('red');
+  const [newNoteColor, setNewNoteColor] = useState<string>('');
   const [toolbarCollapsed, setToolbarCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem('vela-cork-toolbar-collapsed') === 'true';
@@ -165,34 +158,10 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
     });
   };
 
-  // Daily intention & mood saved per day in localStorage
+  // Today's date & Chilean metadata
   const today = todayKey();
   const todayChile = useMemo(() => getChileDayInfo(today), [today]);
   const dailyMetaKey = `vela-daily-meta-${today}`;
-  const [dailyIntention, setDailyIntention] = useState<string>(() => {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(dailyMetaKey) || '{}');
-      return parsed.intention || '';
-    } catch {
-      return '';
-    }
-  });
-  const [dailyMood, setDailyMood] = useState<string>(() => {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(dailyMetaKey) || '{}');
-      return parsed.mood || '';
-    } catch {
-      return '';
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(dailyMetaKey, JSON.stringify({ intention: dailyIntention, mood: dailyMood }));
-    } catch {
-      // ignore storage errors
-    }
-  }, [dailyIntention, dailyMetaKey, dailyMood]);
 
   const corkPage = useMemo(() => pages.find((p) => p.id === CORK_PAGE_ID), [pages]);
   const corkBlocks = useMemo(() => blocks.filter((b) => b.pageId === CORK_PAGE_ID), [blocks]);
@@ -279,6 +248,87 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
 
   // Notebook creation & editing handled by NotebookSettingsModal
 
+  // One-time migration: turn the old fixed quick-note card into a movable/deletable daily-pin block
+  const migratedPinRef = useRef(false);
+  useEffect(() => {
+    if (migratedPinRef.current) return;
+    const hasDailyPin = corkBlocks.some((b) => (b.meta || '').split('|').includes('kind:daily-pin'));
+    if (hasDailyPin) {
+      migratedPinRef.current = true;
+      try {
+        localStorage.setItem('vela-cork-daily-pin-migrated-v1', 'true');
+      } catch {
+        // ignore
+      }
+      return;
+    }
+    let alreadyMigrated = false;
+    try {
+      alreadyMigrated = localStorage.getItem('vela-cork-daily-pin-migrated-v1') === 'true';
+    } catch {
+      // ignore
+    }
+    if (alreadyMigrated) {
+      migratedPinRef.current = true;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (migratedPinRef.current) return;
+      migratedPinRef.current = true;
+      try {
+        localStorage.setItem('vela-cork-daily-pin-migrated-v1', 'true');
+      } catch {
+        // ignore
+      }
+      let prevIntention = '';
+      let prevMood = '';
+      try {
+        const parsed = JSON.parse(localStorage.getItem(dailyMetaKey) || '{}');
+        prevIntention = parsed.intention || '';
+        prevMood = parsed.mood || '';
+      } catch {
+        // ignore
+      }
+      const existingText = corkPage?.contentText || '';
+      if (existingText.trim() || prevIntention.trim() || prevMood) {
+        void addBlock({
+          pageId: CORK_PAGE_ID,
+          dateKey: today,
+          type: 'note',
+          x: 3,
+          y: 5,
+          w: 32,
+          h: 54,
+          zIndex: corkBlocks.length + 12,
+          rotation: -0.6,
+          color: '#FFFFFF',
+          title: 'APUNTES RÁPIDOS EN PIZARRA',
+          content: JSON.stringify({
+            text: existingText,
+            intention: prevIntention,
+            mood: prevMood,
+          }),
+          meta: 'kind:daily-pin|pin:red|shape:classic',
+        });
+      }
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [addBlock, corkBlocks, corkPage?.contentText, dailyMetaKey, today]);
+
+  const QUICK_NOTE_COLORS = [
+    { id: '', label: 'Según tipo' },
+    { id: '#FFFFFF', label: 'Blanco' },
+    { id: '#FFE047', label: 'Amarillo' },
+    { id: '#FF9F43', label: 'Mandarina' },
+    { id: '#FF6B6B', label: 'Coral' },
+    { id: '#F45B9D', label: 'Fucsia' },
+    { id: '#A855F7', label: 'Violeta' },
+    { id: '#38BDF8', label: 'Celeste' },
+    { id: '#2DD4BF', label: 'Turquesa' },
+    { id: '#A3E635', label: 'Lima' },
+    { id: '#1E293B', label: 'Grafito' },
+  ];
+
   const QUICK_NOTE_PRESETS: {
     id: string;
     label: string;
@@ -286,12 +336,29 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
     type: 'note' | 'checklist';
     color: string;
     shape: string;
+    extraMeta?: string;
+    defaultPin?: PinIconId;
     title: string;
     content: string;
     w: number;
     h: number;
     icon: React.ReactNode;
   }[] = [
+    {
+      id: 'chinche',
+      label: 'Apunte con chinche',
+      description: 'Rayado + intención + ánimo (movible)',
+      type: 'note',
+      color: '#FFFFFF',
+      shape: 'classic',
+      extraMeta: 'kind:daily-pin',
+      defaultPin: 'red',
+      title: 'APUNTES RÁPIDOS EN PIZARRA',
+      content: JSON.stringify({ text: '', intention: '', mood: '' }),
+      w: 32,
+      h: 54,
+      icon: <Pin className="w-4 h-4 text-[#DC4A4A]" />,
+    },
     {
       id: 'rayado',
       label: 'Apunte libre',
@@ -388,20 +455,25 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
   const handleAddCorkPreset = async (presetId: string) => {
     const preset = QUICK_NOTE_PRESETS.find((p) => p.id === presetId) || QUICK_NOTE_PRESETS[0];
     const offset = (corkBlocks.length % 5) * 4;
+    const metaParts = [`shape:${preset.shape}`];
+    if (preset.extraMeta) metaParts.unshift(preset.extraMeta);
+    const pinToUse = preset.id === 'chinche' ? newPinIcon : newPinIcon !== 'none' ? newPinIcon : (preset.defaultPin || 'none');
+    metaParts.push(`pin:${pinToUse}`);
+    const chosenColor = newNoteColor || preset.color;
     await addBlock({
       pageId: CORK_PAGE_ID,
       dateKey: today,
       type: preset.type,
-      x: 34 + offset,
-      y: 10 + offset * 1.6,
+      x: preset.id === 'chinche' ? 4 + offset : 34 + offset,
+      y: 6 + offset * 1.4,
       w: preset.w,
       h: preset.h,
       zIndex: corkBlocks.length + 15,
-      rotation: corkBlocks.length % 2 === 0 ? -1.1 : 1.1,
-      color: preset.color,
+      rotation: corkBlocks.length % 2 === 0 ? -0.8 : 0.8,
+      color: chosenColor,
       title: preset.title,
       content: preset.content,
-      meta: `shape:${preset.shape}`,
+      meta: metaParts.join('|'),
     });
     setShowQuickNoteMenu(false);
     setCorkMode('text');
@@ -410,18 +482,6 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
 
   const handleAddCorkNote = async (type: 'note' | 'checklist') => {
     await handleAddCorkPreset(type === 'note' ? 'rayado' : 'lista');
-  };
-
-  const toggleMainQuickCard = () => {
-    setQuickCardHidden((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('vela-cork-main-card-hidden', String(next));
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
   };
 
   const handleQuickReminder = async (e: React.FormEvent) => {
@@ -790,34 +850,124 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
                   <div
                     role="menu"
                     aria-label="Tipos de apuntes rápidos"
-                    className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 z-50 w-64 max-w-[88vw] rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-panel)]/98 backdrop-blur-md shadow-2xl p-2 space-y-1"
+                    className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 z-50 w-72 max-w-[92vw] max-h-[75vh] overflow-y-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-panel)]/98 backdrop-blur-md shadow-2xl p-2.5 space-y-2"
                   >
-                    <p className="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                      Tipos de apuntes rápidos
-                    </p>
-                    {QUICK_NOTE_PRESETS.map((preset) => (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => handleAddCorkPreset(preset.id)}
-                        className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer"
-                      >
-                        <span
-                          className="mt-0.5 w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border border-black/10"
-                          style={{ backgroundColor: `${preset.color}28` }}
+                    {/* Pre-select Color */}
+                    <div className="px-1.5 pt-0.5 space-y-1.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                        Color del apunte
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {QUICK_NOTE_COLORS.map((c) => {
+                          const active = newNoteColor === c.id;
+                          return (
+                            <button
+                              key={c.id || 'auto'}
+                              type="button"
+                              onClick={() => setNewNoteColor(c.id)}
+                              title={c.label}
+                              className={`w-5 h-5 rounded-full border cursor-pointer transition-transform hover:scale-110 ${
+                                active ? 'ring-2 ring-[var(--accent)] ring-offset-1 ring-offset-[var(--surface-panel)] border-white' : 'border-black/25'
+                              }`}
+                              style={{
+                                background: c.id || 'conic-gradient(#FFE047, #FF6B6B, #6366F1, #2DD4BF, #A3E635, #FFE047)',
+                              }}
+                            />
+                          );
+                        })}
+                        <label
+                          title="Color libre"
+                          className="w-5 h-5 rounded-full border border-dashed border-[var(--border-hairline)] flex items-center justify-center cursor-pointer overflow-hidden"
                         >
-                          {preset.icon}
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block text-xs font-semibold text-[var(--text-primary)] leading-tight">
-                            {preset.label}
+                          <input
+                            type="color"
+                            value={newNoteColor || '#FFFFFF'}
+                            onChange={(e) => setNewNoteColor(e.target.value)}
+                            className="w-7 h-7 border-0 bg-transparent cursor-pointer"
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Pre-select Chinche / Pin icon */}
+                    <div className="px-1.5 pt-1.5 border-t border-[var(--border-hairline)]/60 space-y-1.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                        Icono de chinche
+                      </p>
+                      <div className="grid grid-cols-6 gap-1">
+                        {PIN_STYLES.map((ps) => {
+                          const active = newPinIcon === ps.id;
+                          return (
+                            <button
+                              key={ps.id}
+                              type="button"
+                              onClick={() => setNewPinIcon(ps.id)}
+                              title={ps.label}
+                              className={`h-7 rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+                                active
+                                  ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                                  : 'border-[var(--border-hairline)] hover:border-[var(--accent)]'
+                              }`}
+                            >
+                              {ps.kind === 'tack' ? (
+                                <span
+                                  className="w-3.5 h-3.5 rounded-full border border-white/80 flex items-center justify-center"
+                                  style={{ backgroundColor: ps.color }}
+                                >
+                                  <span className="w-1 h-1 rounded-full bg-white/70 -translate-x-[0.5px] -translate-y-[0.5px]" />
+                                </span>
+                              ) : ps.kind === 'icon' ? (
+                                <span
+                                  className="w-4 h-4 rounded-full text-white flex items-center justify-center"
+                                  style={{ backgroundColor: ps.color }}
+                                >
+                                  {ps.id === 'clip' ? (
+                                    <Paperclip className="w-2.5 h-2.5" />
+                                  ) : ps.id === 'star' ? (
+                                    <Star className="w-2.5 h-2.5 fill-current" />
+                                  ) : ps.id === 'heart' ? (
+                                    <Heart className="w-2.5 h-2.5 fill-current" />
+                                  ) : (
+                                    <Zap className="w-2.5 h-2.5 fill-current" />
+                                  )}
+                                </span>
+                              ) : (
+                                <X className="w-3 h-3 text-[var(--text-muted)]" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="pt-1.5 border-t border-[var(--border-hairline)]/60 space-y-0.5">
+                      <p className="px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                        Elige el tipo de apunte
+                      </p>
+                      {QUICK_NOTE_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => handleAddCorkPreset(preset.id)}
+                          className="w-full flex items-start gap-2.5 px-2 py-1.5 rounded-xl text-left hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer"
+                        >
+                          <span
+                            className="mt-0.5 w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border border-black/10"
+                            style={{ backgroundColor: `${newNoteColor || preset.color}30` }}
+                          >
+                            {preset.icon}
                           </span>
-                          <span className="block text-[10.5px] text-[var(--text-muted)] leading-snug mt-0.5">
-                            {preset.description}
+                          <span className="min-w-0">
+                            <span className="block text-xs font-semibold text-[var(--text-primary)] leading-tight">
+                              {preset.label}
+                            </span>
+                            <span className="block text-[10.5px] text-[var(--text-muted)] leading-snug mt-0.5">
+                              {preset.description}
+                            </span>
                           </span>
-                        </span>
-                      </button>
-                    ))}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
@@ -1226,129 +1376,18 @@ export const HomeBoardView: React.FC<HomeBoardViewProps> = ({
       >
         <PageFrame borderStyle={design.borderStyle === 'none' ? 'none' : 'thin'} className="opacity-35" />
 
-        {/* Pinned writable notepad card (collapsible for maximum open canvas) */}
-        {quickCardHidden ? (
-          <button
-            type="button"
-            onClick={toggleMainQuickCard}
-            className="relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--paper-border)] bg-[var(--paper-bg)]/95 text-[var(--paper-ink)] text-xs font-semibold shadow-md cursor-pointer hover:border-[var(--accent)]"
-          >
-            <FileText className="w-3.5 h-3.5 text-[var(--accent)]" />
-            <span>Mostrar apunte rápido</span>
-          </button>
-        ) : (
-        <div
-          className={`relative z-10 w-full md:max-w-sm rounded-sm bg-[var(--paper-bg)] text-[var(--paper-ink)] shadow-lg shadow-black/25 p-4 sm:p-5 pt-6 md:-rotate-[0.5deg] border border-[var(--paper-border)] ${
-            isDrawingMode ? 'pointer-events-none select-none opacity-95' : 'pointer-events-auto'
-          }`}
-        >
-          <span
-            aria-hidden="true"
-            className="absolute -top-2 left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-[#B53D3D] shadow-md border border-white/60 flex items-center justify-center"
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-white/50 -translate-x-[1px] -translate-y-[1px]" />
-          </span>
-
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--paper-muted)]">
-              Apuntes rápidos en pizarra
-            </p>
-            <div className="flex items-center gap-2 shrink-0">
-              {corkTextDraft.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleClearCorkText}
-                  title="Borrar todo el texto"
-                  className="text-[11px] font-medium text-[#A85858] hover:underline cursor-pointer"
-                >
-                  Limpiar
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={toggleMainQuickCard}
-                title="Ocultar tarjeta principal para tener más espacio"
-                className="p-0.5 rounded text-[var(--paper-muted)] hover:text-[var(--paper-ink)] cursor-pointer"
-                aria-label="Ocultar apunte rápido"
-              >
-                <EyeOff className="w-3.5 h-3.5" />
-              </button>
+        {/* Empty-board helper hint (only when no cards or strokes exist yet) */}
+        {corkBlocks.length === 0 && corkStrokes.length === 0 && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+            <div className="text-center max-w-xs opacity-60">
+              <p className="text-xs font-semibold text-[var(--text-secondary)]">
+                Tu pizarra está libre
+              </p>
+              <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                Usa <span className="font-semibold">+ Apunte</span> para fijar notas con chinche, listas, minutas o escribe directo con tu Apple Pencil.
+              </p>
             </div>
           </div>
-          <textarea
-            data-cork-editor={CORK_PAGE_ID}
-            value={corkTextDraft}
-            readOnly={corkMode !== 'text'}
-            onChange={(e) => {
-              const val = e.target.value;
-              setCorkTextDraft(val);
-              corkDraftRef.current = val;
-              corkDirtyRef.current = true;
-              if (corkTimerRef.current) window.clearTimeout(corkTimerRef.current);
-              corkTimerRef.current = window.setTimeout(() => persistCorkText(val), 600);
-            }}
-            onBlur={() => {
-              if (corkTimerRef.current) {
-                window.clearTimeout(corkTimerRef.current);
-                corkTimerRef.current = null;
-              }
-              if (corkDirtyRef.current || (corkPage?.contentText || '') !== corkDraftRef.current) {
-                persistCorkText(corkDraftRef.current);
-              }
-            }}
-            placeholder="Elige «Teclado» para escribir aquí... (guardado automático)"
-            rows={7}
-            className="mt-2 w-full bg-transparent resize-none outline-none text-[13.5px] leading-[24px] text-[var(--paper-ink)] placeholder:text-[var(--paper-muted)]"
-            style={{
-              backgroundImage:
-                'linear-gradient(to bottom, transparent 23px, var(--rule-color) 23px, var(--rule-color) 24px)',
-              backgroundSize: '100% 24px',
-              backgroundAttachment: 'local',
-              paddingTop: '4px',
-              ...getTextFormatCss(corkTextFormat),
-            }}
-          />
-
-          {/* Surprise daily intention & mood micro-strip */}
-          <div className="mt-3 pt-2.5 border-t border-[var(--paper-border)] space-y-2">
-            <input
-              type="text"
-              value={dailyIntention}
-              readOnly={corkMode !== 'text'}
-              onChange={(e) => setDailyIntention(e.target.value)}
-              placeholder="Intención de hoy..."
-              className="w-full bg-transparent text-xs font-medium text-[var(--paper-ink)] placeholder:text-[var(--paper-muted)] outline-none"
-            />
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-[10px] uppercase tracking-wider font-semibold text-[var(--paper-muted)]">
-                Ánimo
-              </span>
-              <div className="flex items-center gap-1">
-                {[
-                  { id: 'calma', label: 'Tranquila', icon: <Coffee className="w-3.5 h-3.5" /> },
-                  { id: 'enfoque', label: 'Enfocada', icon: <Flame className="w-3.5 h-3.5" /> },
-                  { id: 'energia', label: 'Energética', icon: <Zap className="w-3.5 h-3.5" /> },
-                  { id: 'feliz', label: 'Animada', icon: <Smile className="w-3.5 h-3.5" /> },
-                  { id: 'baja', label: 'Descansando', icon: <CloudRain className="w-3.5 h-3.5" /> },
-                ].map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setDailyMood(dailyMood === m.id ? '' : m.id)}
-                    title={m.label}
-                    className={`p-1 rounded-md cursor-pointer transition-colors ${
-                      dailyMood === m.id
-                        ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
-                        : 'text-[var(--paper-muted)] hover:bg-[var(--accent-soft)] hover:text-[var(--paper-ink)]'
-                    }`}
-                  >
-                    {m.icon}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
         )}
 
         {/* Draggable sticky notes & checklists (keyboard-editable in Teclado and Mover modes) */}
